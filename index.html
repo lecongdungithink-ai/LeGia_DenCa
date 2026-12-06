@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gia phả dòng họ Lê - Cổng Đền Cả</title>
+<title>Gia phả dòng họ</title>
 <style>
 :root{--bg:#faf6ee;--card:#fff;--tx:#2b2118;--mu:#7a6a5a;--ac:#9b2c2c;--ln:#e3d6c2;--chip:#f3e9d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1511;--card:#251e18;--tx:#f0e6d6;--mu:#a8977f;--ac:#e8836f;--ln:#403428;--chip:#33291f;color-scheme:dark}}
@@ -89,7 +89,7 @@ function go(id){V.sel=id;V.tab='query';render()}
 function tab(t){V.tab=t;V.edit=null;V.err='';render()}
 const myP=()=>{if(SB)return P(S.pid);const u=S.users.find(u=>u.name===S.me);return u?P(u.pid):null};
 
-function render(){
+function render(){LNc=null;
  $('#who').textContent=S.me?'Xin chào, '+S.me:'Chưa đăng nhập';
  $('#hb').innerHTML=S.me?'<button class="b g" style="margin:0" onclick="logout()">Đăng xuất</button>':'';
  const T=[['list','Danh sách'],['tree','Phả đồ'],['query','Truy vấn'],['cal','Nhắc lịch'],['fam','Gia đình tôi']];
@@ -108,21 +108,21 @@ function vList(){
  h+=`<details class="card"><summary><b>Sao lưu / nhập dữ liệu</b></summary><textarea id="bk" rows="5" placeholder="Dán JSON để nhập…"></textarea><button class="b g" onclick="$('#bk').value=JSON.stringify(S.people)">Xuất JSON</button><button class="b" onclick="imp()">Nhập JSON</button></details>`;
  return h}
 function rows(){const q=V.q.trim().toLowerCase();
- const a=S.people.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((x,y)=>gen(x.id)-gen(y.id)||(x.birth||'').localeCompare(y.birth||''));
+ const a=S.people.filter(p=>!q||p.name.toLowerCase().includes(q)).sort(cmpP(lineage()));
  const tb=$('#tb');if(!tb)return;
  tb.innerHTML=a.map(p=>`<tr><td>${gen(p.id)}</td><td><a onclick="go('${p.id}')">${esc(p.name)}</a></td><td>${p.sex==='M'?'Nam':'Nữ'}</td><td>${esc(p.birth)}</td><td>${esc(p.death)}</td><td>${gioTxt(p)}</td><td>${nm(p.father)}</td><td>${nm(p.mother)}</td><td>${sps(p.id).map(s=>nm(s.id)).join(', ')||'—'}</td><td>${kids(p.id).length}</td>${S.me?`<td><a onclick="edit('${p.id}')">Sửa</a> · <a onclick="del('${p.id}')">${V.del===p.id?'Xác nhận xóa?':'Xóa'}</a></td>`:''}</tr>`).join('')||'<tr><td colspan="10" class="mu">Không có kết quả</td></tr>'}
-function opts(sel,sex){return '<option value="">— không —</option>'+S.people.filter(p=>!sex||p.sex===sex).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
+function opts(sel,sex){const LN=lineage(),ex=V.edit&&V.edit.id;return '<option value="">— không —</option>'+S.people.filter(p=>p.id!==ex&&(!sex||p.sex===sex)).sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
 function newP(pre){V.edit=Object.assign({id:'',name:'',sex:'M',birth:'',death:'',father:'',mother:'',spouses:[]},pre||{});V.tab='list';render();window.scrollTo(0,0)}
 function edit(id){V.edit=JSON.parse(JSON.stringify(P(id)));render();window.scrollTo(0,0)}
 function form(){const e=V.edit;
  return `<div class="card"><h2>${e.id?'Sửa thành viên':'Thêm thành viên'}</h2>
  <label>Họ và tên</label><input id="f_name" value="${esc(e.name)}">
- <div class="row"><div><label>Giới tính</label><select id="f_sex"><option value="M" ${e.sex==='M'?'selected':''}>Nam</option><option value="F" ${e.sex==='F'?'selected':''}>Nữ</option></select></div>
+ <div class="row"><div><label>Giới tính</label><select id="f_sex" onchange="sexChg()"><option value="M" ${e.sex==='M'?'selected':''}>Nam</option><option value="F" ${e.sex==='F'?'selected':''}>Nữ</option></select></div>
  <div><label>Ngày/năm sinh</label><input id="f_birth" placeholder="vd 15/03/1950 hoặc 1950" value="${esc(e.birth)}"></div>
  <div><label>Ngày mất dương lịch (nếu có)</label><input id="f_death" placeholder="dd/mm/yyyy" value="${esc(e.death)}" oninput="gioHint(this.value)"><div class="mu" id="gh"></div></div></div>
  <div class="row"><div><label>Cha</label><select id="f_father">${opts(e.father,'M')}</select></div>
  <div><label>Mẹ</label><select id="f_mother">${opts(e.mother,'F')}</select></div>
- <div><label>Vợ/Chồng</label><select id="f_sp">${opts((e.spouses||[])[0])}</select></div></div>
+ <div><label>Vợ/Chồng</label><select id="f_sp">${opts((e.spouses||[])[0],e.sex==='M'?'F':'M')}</select></div></div>
  <div class="err">${esc(V.err)}</div>
  <button class="b" onclick="saveP()">Lưu</button><button class="b g" onclick="V.edit=null;V.err='';render()">Hủy</button></div>`}
 function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
@@ -130,6 +130,7 @@ function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
  const old=e.id?P(e.id):null,id=e.id||'p'+Date.now().toString(36);
  const np={id,name:v('name'),sex:v('sex'),birth:v('birth'),death:v('death'),father:v('father'),mother:v('mother'),spouses:v('sp')?[v('sp')]:[]};
  if(np.father===id||np.mother===id||np.spouses[0]===id){V.err='Quan hệ không hợp lệ.';return render()}
+ const sp0=np.spouses[0]&&P(np.spouses[0]);if(sp0&&sp0.sex===np.sex){V.err='Vợ/chồng phải khác giới tính.';return render()}
  if(old)S.people[S.people.indexOf(old)]=np;else S.people.push(np);
  S.people.forEach(p=>{if(p.id===id)return;p.spouses=(p.spouses||[]).filter(x=>x!==id);});
  if(np.spouses[0]){const s=P(np.spouses[0]);if(s&&!s.spouses.includes(id))s.spouses.push(id)}
@@ -178,11 +179,17 @@ function vCal(){const ev=events(V.cm,V.cy),td=now.getMonth()+1===V.cm&&now.getFu
  <div class="card">${ev.length?ev.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--ln);${e.day===td?'font-weight:700;color:var(--ac)':''}"><b>${pad(e.day)}/${pad(V.cm)}</b> ${esc(e.t)}</div>`).join(''):'<span class="mu">Không có sự kiện trong tháng này.</span>'}</div>
  <div class="card"><h3 style="margin-top:0">Nội dung gửi nhóm Zalo</h3><textarea id="zm" rows="8" readonly>${esc(msg)}</textarea><button class="b g" onclick="$('#zm').select()">Chọn tất cả để sao chép</button><p class="mu">Muốn bot Zalo tự nhắc hằng ngày: xem README (bản triển khai Vercel).</p></div>`}
 function gioHint(v){const d=dm(v),x=$('#gh');if(!x)return;if(!d){x.textContent=v?'Nhập đủ dd/mm/yyyy để quy ra ngày giỗ.':'';return}const l=convertSolar2Lunar(d[0],d[1],d[2],7);x.textContent=`→ Ngày giỗ: ${l[0]}/${l[1]}${l[3]?' (nhuận)':''} âm lịch`}
+let LNc=null;
+const bkey=p=>{const d=dm(p.birth);if(d)return d[2]*10000+d[1]*100+d[0];const y=/\d{4}/.exec(p.birth||'');return y?+y[0]*10000:99999999};
+const sur=p=>(p.name||'').trim().split(/\s+/)[0];
+function lineage(){if(LNc!==null)return LNc;const g=S.people.filter(p=>p.sex==='M'&&gen(p.id)===1),c=g.filter(p=>kids(p.id).length),s=(c.length?c:g).sort((a,b)=>bkey(a)-bkey(b))[0];return LNc=s?sur(s):''}
+const cmpP=LN=>(a,b)=>(Math.floor(bkey(a)/10000)-Math.floor(bkey(b)/10000))||((sur(a)===LN?0:1)-(sur(b)===LN?0:1))||(bkey(a)-bkey(b))||a.name.localeCompare(b.name,'vi');
+function sexChg(){const x=$('#f_sex').value;$('#f_sp').innerHTML=opts('',x==='M'?'F':'M')}
 function vTree(){
  const roots=S.people.filter(p=>!p.father&&!p.mother&&kids(p.id).length);
  if(!P(V.root)&&roots[0])V.root=roots[0].id;
  const node=(id,d)=>{const p=P(id);if(!p||d>30)return'';const s=sps(id),k=kids(id);
-  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${k.length?'<ul>'+k.sort((a,b)=>(a.birth||'').localeCompare(b.birth||'')).map(c=>node(c.id,d+1)).join('')+'</ul>':''}</li>`};
+  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${k.length?'<ul>'+k.sort(cmpP(lineage())).map(c=>node(c.id,d+1)).join('')+'</ul>':''}</li>`};
  return `<div class="card"><h2>Phả đồ</h2><label>Xem từ thủy tổ / người</label><select onchange="V.root=this.value;render()">${S.people.filter(p=>kids(p.id).length).map(p=>`<option value="${p.id}" ${p.id===V.root?'selected':''}>${esc(p.name)}</option>`).join('')}</select><p class="mu">Chạm vào một người để xem quan hệ chi tiết.</p></div><div class="card wrap"><ul class="t">${node(V.root,0)}</ul></div>`}
 
 function vQuery(){
@@ -190,7 +197,7 @@ function vQuery(){
  const p=P(V.sel);if(!p)return'<div class="card">Chưa có dữ liệu.</div>';
  const par=[P(p.father),P(p.mother)].filter(Boolean);
  const gp=[];par.forEach(x=>[P(x.father),P(x.mother)].forEach(y=>y&&gp.push(y)));
- const k=kids(p.id),gk=[];k.forEach(c=>kids(c.id).forEach(x=>gk.push(x)));
+ const k=kids(p.id).sort(cmpP(lineage())),gk=[];k.forEach(c=>kids(c.id).forEach(x=>gk.push(x)));
  const ggk=gk.reduce((n,c)=>n+kids(c.id).length,0);
  const anc=[];let c=p,g=0;while(g++<30){const f=P(c.father)||P(c.mother);if(!f)break;anc.push(f);c=f}
  return `<div class="card"><h2>Truy vấn quan hệ</h2><select onchange="V.sel=this.value;render()">${S.people.map(x=>`<option value="${x.id}" ${x.id===p.id?'selected':''}>${esc(x.name)} (${esc(x.birth||'?')})</option>`).join('')}</select></div>
