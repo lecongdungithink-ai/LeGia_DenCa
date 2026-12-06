@@ -1,0 +1,1 @@
+{"crons":[{"path":"/api/nhac","schedule":"0 1 * * *"},{"path":"/api/nhac?scope=month","schedule":"0 1 1 * *"}]}

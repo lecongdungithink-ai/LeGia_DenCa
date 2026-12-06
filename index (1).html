@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gia phả dòng họ</title>
+<style>
+:root{--bg:#faf6ee;--card:#fff;--tx:#2b2118;--mu:#7a6a5a;--ac:#9b2c2c;--ln:#e3d6c2;--chip:#f3e9d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1511;--card:#251e18;--tx:#f0e6d6;--mu:#a8977f;--ac:#e8836f;--ln:#403428;--chip:#33291f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1511;--card:#251e18;--tx:#f0e6d6;--mu:#a8977f;--ac:#e8836f;--ln:#403428;--chip:#33291f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--ac);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{margin:0;font:700 19px Georgia,"Times New Roman",serif}
+header small{opacity:.85;display:block;font-size:12px}
+nav{display:flex;gap:4px;padding:8px 10px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--ln);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+nav button{flex:none;border:0;background:none;color:var(--mu);padding:8px 12px;border-radius:8px;font:600 14px inherit;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff}
+main{max-width:980px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 8px;font:700 17px Georgia,serif}h3{margin:12px 0 6px;font-size:14px;color:var(--mu)}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+button.b{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:600 14px inherit;cursor:pointer;margin:8px 6px 0 0}
+button.b.g{background:var(--chip);color:var(--tx)}
+.chip{display:inline-block;background:var(--chip);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:4px 11px;margin:3px 4px 3px 0;font:inherit;font-size:14px;cursor:pointer}
+.chip small{color:var(--mu)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+th{color:var(--mu);font-size:12px}
+td a,.lk{color:var(--ac);cursor:pointer;text-decoration:underline}
+.st{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.st div{flex:1;min-width:70px;background:var(--chip);border-radius:10px;padding:8px;text-align:center}
+.st b{display:block;font-size:20px;color:var(--ac)}
+ul.t,ul.t ul{list-style:none;margin:0;padding-left:18px;border-left:2px solid var(--ln)}
+ul.t{border:0;padding:0}
+ul.t li{margin:6px 0}
+.n{display:inline-block;background:var(--chip);border:1px solid var(--ln);border-radius:10px;padding:6px 10px;cursor:pointer}
+.n.m{border-left:4px solid #3b6ea8}.n.f{border-left:4px solid #c2577a}
+.n small{display:block;color:var(--mu)}
+.mu{color:var(--mu)}
+.err{color:#c0392b;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<header><div><h1>🏮 Gia phả dòng họ</h1><small id="who"></small></div><div id="hb"></div></header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const KEY='giapha_v1';
+const demo=[
+['p1','Nguyễn Văn Thành','M','1920','1995','','',['p2']],
+['p2','Trần Thị Lan','F','1925','2001','','',['p1']],
+['p3','Nguyễn Văn Hùng','M','1948','','p1','p2',['p6']],
+['p4','Nguyễn Thị Mai','F','1952','','p1','p2',['p7']],
+['p5','Nguyễn Văn Dũng','M','1955','2018','p1','p2',['p11']],
+['p6','Lê Thị Hoa','F','1950','','','',['p3']],
+['p7','Phạm Văn Long','M','1950','','','',['p4']],
+['p8','Nguyễn Văn Minh','M','1975','','p3','p6',['p13']],
+['p9','Nguyễn Thị Hạnh','F','1978','','p3','p6',[]],
+['p10','Phạm Quốc Bảo','M','1980','','p7','p4',[]],
+['p11','Đỗ Thị Nga','F','1958','','','',['p5']],
+['p12','Nguyễn Văn Khoa','M','1985','','p5','p11',[]],
+['p13','Vũ Thị Thu','F','1977','','','',['p8']],
+['p14','Nguyễn Gia Huy','M','2003','','p8','p13',[]],
+['p15','Nguyễn Khánh An','F','2007','','p8','p13',[]]
+].map(a=>({id:a[0],name:a[1],sex:a[2],birth:a[3],death:a[4],father:a[5],mother:a[6],spouses:a[7]}));
+let S={people:demo,users:[],me:null};
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&d.people)S={people:d.people,users:d.users||[],me:d.me||null}}}catch(e){}
+let V={tab:'list',q:'',sel:'p3',root:'p1',edit:null,del:null,err:''};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(SB)sync().catch(()=>{})};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=id=>S.people.find(p=>p.id===id);
+const kids=id=>S.people.filter(x=>x.father===id||x.mother===id);
+const sibs=id=>{const p=P(id);return S.people.filter(x=>x.id!==id&&((p.father&&x.father===p.father)||(p.mother&&x.mother===p.mother)))};
+const sps=id=>((P(id)||{}).spouses||[]).map(P).filter(Boolean);
+const yrs=p=>(p.birth||'?')+'–'+(p.death||'nay');
+function gen(id,seen){seen=seen||{};const p=P(id);if(!p||seen[id])return 1;seen[id]=1;
+ const ps=[p.father,p.mother].filter(Boolean);if(ps.length)return 1+Math.max(...ps.map(x=>gen(x,seen)));
+ const s=sps(id).filter(x=>x.father||x.mother);if(s.length)return gen(s[0].id,seen);return 1}
+const chip=p=>`<button class="chip" onclick="go('${p.id}')">${esc(p.name)} <small>${esc(yrs(p))}</small></button>`;
+const chips=a=>a.length?a.map(chip).join(''):'<span class="mu">—</span>';
+const nm=id=>{const p=P(id);return p?`<a onclick="go('${id}')">${esc(p.name)}</a>`:'—'};
+function go(id){V.sel=id;V.tab='query';render()}
+function tab(t){V.tab=t;V.edit=null;V.err='';render()}
+const myP=()=>{if(SB)return P(S.pid);const u=S.users.find(u=>u.name===S.me);return u?P(u.pid):null};
+
+function render(){
+ $('#who').textContent=S.me?'Xin chào, '+S.me:'Chưa đăng nhập';
+ $('#hb').innerHTML=S.me?'<button class="b g" style="margin:0" onclick="logout()">Đăng xuất</button>':'';
+ const T=[['list','Danh sách'],['tree','Phả đồ'],['query','Truy vấn'],['cal','Nhắc lịch'],['fam','Gia đình tôi']];
+ $('#nav').innerHTML=T.map(t=>`<button class="${V.tab===t[0]?'on':''}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
+ $('#app').innerHTML=({list:vList,tree:vTree,query:vQuery,cal:vCal,fam:vFam})[V.tab]();
+ if(V.tab==='list'){rows();if(V.edit)gioHint(V.edit.death)}
+}
+function stats(){const a=S.people,g=a.map(p=>gen(p.id));
+ return `<div class="st"><div><b>${a.length}</b>thành viên</div><div><b>${a.filter(p=>p.sex==='M').length}</b>nam</div><div><b>${a.filter(p=>p.sex==='F').length}</b>nữ</div><div><b>${a.length?Math.max(...g):0}</b>đời</div><div><b>${a.filter(p=>!p.death).length}</b>còn sống</div></div>`}
+function vList(){
+ let h=`<div class="card"><h2>Thống kê dòng họ</h2>${stats()}<input id="q" placeholder="Tìm theo họ tên…" value="${esc(V.q)}" oninput="V.q=this.value;rows()">`;
+ h+=S.me?`<button class="b" onclick="newP()">+ Thêm thành viên</button>`:`<p class="mu" style="margin:8px 0 0">Đăng nhập ở mục “Gia đình tôi” để thêm hoặc sửa thành viên.</p>`;
+ h+='</div>';
+ if(V.edit)h+=form();
+ h+=`<div class="card wrap"><table><thead><tr><th>Đời</th><th>Họ tên</th><th>Giới</th><th>Sinh</th><th>Mất</th><th>Giỗ (ÂL)</th><th>Cha</th><th>Mẹ</th><th>Vợ/Chồng</th><th>Con</th>${S.me?'<th></th>':''}</tr></thead><tbody id="tb"></tbody></table></div>`;
+ h+=`<details class="card"><summary><b>Sao lưu / nhập dữ liệu</b></summary><textarea id="bk" rows="5" placeholder="Dán JSON để nhập…"></textarea><button class="b g" onclick="$('#bk').value=JSON.stringify(S.people)">Xuất JSON</button><button class="b" onclick="imp()">Nhập JSON</button></details>`;
+ return h}
+function rows(){const q=V.q.trim().toLowerCase();
+ const a=S.people.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((x,y)=>gen(x.id)-gen(y.id)||(x.birth||'').localeCompare(y.birth||''));
+ const tb=$('#tb');if(!tb)return;
+ tb.innerHTML=a.map(p=>`<tr><td>${gen(p.id)}</td><td><a onclick="go('${p.id}')">${esc(p.name)}</a></td><td>${p.sex==='M'?'Nam':'Nữ'}</td><td>${esc(p.birth)}</td><td>${esc(p.death)}</td><td>${gioTxt(p)}</td><td>${nm(p.father)}</td><td>${nm(p.mother)}</td><td>${sps(p.id).map(s=>nm(s.id)).join(', ')||'—'}</td><td>${kids(p.id).length}</td>${S.me?`<td><a onclick="edit('${p.id}')">Sửa</a> · <a onclick="del('${p.id}')">${V.del===p.id?'Xác nhận xóa?':'Xóa'}</a></td>`:''}</tr>`).join('')||'<tr><td colspan="10" class="mu">Không có kết quả</td></tr>'}
+function opts(sel,sex){return '<option value="">— không —</option>'+S.people.filter(p=>!sex||p.sex===sex).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
+function newP(pre){V.edit=Object.assign({id:'',name:'',sex:'M',birth:'',death:'',father:'',mother:'',spouses:[]},pre||{});V.tab='list';render();window.scrollTo(0,0)}
+function edit(id){V.edit=JSON.parse(JSON.stringify(P(id)));render();window.scrollTo(0,0)}
+function form(){const e=V.edit;
+ return `<div class="card"><h2>${e.id?'Sửa thành viên':'Thêm thành viên'}</h2>
+ <label>Họ và tên</label><input id="f_name" value="${esc(e.name)}">
+ <div class="row"><div><label>Giới tính</label><select id="f_sex"><option value="M" ${e.sex==='M'?'selected':''}>Nam</option><option value="F" ${e.sex==='F'?'selected':''}>Nữ</option></select></div>
+ <div><label>Ngày/năm sinh</label><input id="f_birth" placeholder="vd 15/03/1950 hoặc 1950" value="${esc(e.birth)}"></div>
+ <div><label>Ngày mất dương lịch (nếu có)</label><input id="f_death" placeholder="dd/mm/yyyy" value="${esc(e.death)}" oninput="gioHint(this.value)"><div class="mu" id="gh"></div></div></div>
+ <div class="row"><div><label>Cha</label><select id="f_father">${opts(e.father,'M')}</select></div>
+ <div><label>Mẹ</label><select id="f_mother">${opts(e.mother,'F')}</select></div>
+ <div><label>Vợ/Chồng</label><select id="f_sp">${opts((e.spouses||[])[0])}</select></div></div>
+ <div class="err">${esc(V.err)}</div>
+ <button class="b" onclick="saveP()">Lưu</button><button class="b g" onclick="V.edit=null;V.err='';render()">Hủy</button></div>`}
+function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
+ if(!v('name')){V.err='Vui lòng nhập họ tên.';V.edit=Object.assign(e,{});return render()}
+ const old=e.id?P(e.id):null,id=e.id||'p'+Date.now().toString(36);
+ const np={id,name:v('name'),sex:v('sex'),birth:v('birth'),death:v('death'),father:v('father'),mother:v('mother'),spouses:v('sp')?[v('sp')]:[]};
+ if(np.father===id||np.mother===id||np.spouses[0]===id){V.err='Quan hệ không hợp lệ.';return render()}
+ if(old)S.people[S.people.indexOf(old)]=np;else S.people.push(np);
+ S.people.forEach(p=>{if(p.id===id)return;p.spouses=(p.spouses||[]).filter(x=>x!==id);});
+ if(np.spouses[0]){const s=P(np.spouses[0]);if(s&&!s.spouses.includes(id))s.spouses.push(id)}
+ V.edit=null;V.err='';save();render()}
+function del(id){if(V.del!==id){V.del=id;return rows()}
+ S.people=S.people.filter(p=>p.id!==id);S.people.forEach(p=>{if(p.father===id)p.father='';if(p.mother===id)p.mother='';p.spouses=(p.spouses||[]).filter(x=>x!==id)});
+ S.users=S.users.filter(u=>u.pid!==id);V.del=null;save();render()}
+function imp(){try{const a=JSON.parse($('#bk').value);if(!Array.isArray(a)||!a.every(p=>p.id&&p.name))throw 0;S.people=a.map(p=>Object.assign({sex:'M',birth:'',death:'',father:'',mother:'',spouses:[]},p));save();render()}catch(e){alert&&0;V.err='JSON không hợp lệ';$('#bk').value='JSON không hợp lệ'}}
+
+function jdn(d,m,y){const a=Math.floor((14-m)/12),y2=y+4800-a,m2=m+12*a-3;return d+Math.floor((153*m2+2)/5)+365*y2+Math.floor(y2/4)-Math.floor(y2/100)+Math.floor(y2/400)-32045}
+function jd2d(jd){const a=jd+32044,b=Math.floor((4*a+3)/146097),c=a-Math.floor(146097*b/4),d=Math.floor((4*c+3)/1461),e=c-Math.floor(1461*d/4),m=Math.floor((5*e+2)/153);return[e-Math.floor((153*m+2)/5)+1,m+3-12*Math.floor(m/10),100*b+d-4800+Math.floor(m/10)]}
+function newMoon(k){const T=k/1236.85,T2=T*T,T3=T2*T,r=Math.PI/180,s=x=>Math.sin(x*r);
+ let J=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3+0.00033*s(166.56+132.87*T-0.009173*T2);
+ const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mp=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+ const C=(0.1734-0.000393*T)*s(M)+0.0021*s(2*M)-0.4068*s(Mp)+0.0161*s(2*Mp)-0.0004*s(3*Mp)+0.0104*s(2*F)-0.0051*s(M+Mp)-0.0074*s(M-Mp)+0.0004*s(2*F+M)-0.0004*s(2*F-M)-0.0006*s(2*F+Mp)+0.001*s(2*F-Mp)+0.0005*s(2*Mp+M);
+ const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return J+C-dt}
+function sunLong(j,tz){const T=(j-2451545.5-tz/24)/36525,T2=T*T,r=Math.PI/180,M=357.5291+35999.0503*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;
+ const DL=(1.9146-0.004817*T-0.000014*T2)*Math.sin(r*M)+(0.019993-0.000101*T)*Math.sin(2*r*M)+0.00029*Math.sin(3*r*M);let L=(L0+DL)*r;L-=2*Math.PI*Math.floor(L/(2*Math.PI));return Math.floor(L/Math.PI*6)}
+const nmd=(k,tz)=>Math.floor(newMoon(k)+0.5+tz/24);
+function m11(y,tz){const k=Math.floor((jdn(31,12,y)-2415021)/29.530588853);let n=nmd(k,tz);if(sunLong(n,tz)>=9)n=nmd(k-1,tz);return n}
+function leapOff(a,tz){const k=Math.floor((a-2415021.076998695)/29.530588853+0.5);let i=1,last,arc=sunLong(nmd(k+i,tz),tz);do{last=arc;i++;arc=sunLong(nmd(k+i,tz),tz)}while(arc!==last&&i<14);return i-1}
+function convertSolar2Lunar(dd,mm,yy,tz){tz=tz||7;const dn=jdn(dd,mm,yy),k=Math.floor((dn-2415021.076998695)/29.530588853);let ms=nmd(k+1,tz);if(ms>dn)ms=nmd(k,tz);
+ let a=m11(yy,tz),b=a,ly;if(a>=ms){ly=yy;a=m11(yy-1,tz)}else{ly=yy+1;b=m11(yy+1,tz)}
+ const ld=dn-ms+1,diff=Math.floor((ms-a)/29);let lm=diff+11,leap=0;
+ if(b-a>365){const lo=leapOff(a,tz);if(diff>=lo){lm=diff+10;if(diff===lo)leap=1}}
+ if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return[ld,lm,ly,leap]}
+function convertLunar2Solar(ld,lm,ly,leap,tz){tz=tz||7;let a,b;if(lm<11){a=m11(ly-1,tz);b=m11(ly,tz)}else{a=m11(ly,tz);b=m11(ly+1,tz)}
+ const k=Math.floor(0.5+(a-2415021.076998695)/29.530588853);let off=lm-11;if(off<0)off+=12;
+ if(b-a>365){const lo=leapOff(a,tz);let lmn=lo-2;if(lmn<0)lmn+=12;if(leap&&lm!==lmn)return null;if(leap||off>=lo)off+=1}
+ return jd2d(nmd(k+off,tz)+ld-1)}
+
+const dm=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((s||'').trim());return m?[+m[1],+m[2],+m[3]]:null};
+function gio(p){const d=dm(p.death);if(!d)return null;const l=convertSolar2Lunar(d[0],d[1],d[2],7);return{d:l[0],m:l[1],leap:l[3],y:d[2]}}
+const gioTxt=p=>{const g=gio(p);return g?`${g.d}/${g.m}${g.leap?' nhuận':''} ÂL`:'—'};
+function gioSolar(p,Y){const g=gio(p);if(!g)return null;let r=convertLunar2Solar(g.d,g.m,Y,0,7);if(r&&g.d===30&&convertSolar2Lunar(r[0],r[1],r[2],7)[1]!==g.m)r=convertLunar2Solar(29,g.m,Y,0,7);return r}
+const pad=n=>String(n).padStart(2,'0');
+function events(M,Y){const ev=[];S.people.forEach(p=>{const b=dm(p.birth);
+ if(b&&b[1]===M&&!p.death)ev.push({day:b[0],t:`🎂 Sinh nhật ${p.name} (${Y-b[2]} tuổi)`});
+ const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({day:r[0],t:`🕯️ Giỗ ${p.name} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
+ return ev.sort((a,b)=>a.day-b.day)}
+const now=new Date();V.cm=now.getMonth()+1;V.cy=now.getFullYear();
+function vCal(){const ev=events(V.cm,V.cy),td=now.getMonth()+1===V.cm&&now.getFullYear()===V.cy?now.getDate():0,L=convertSolar2Lunar(now.getDate(),now.getMonth()+1,now.getFullYear(),7);
+ const msg=`📅 Gia phả – Tháng ${V.cm}/${V.cy}\n`+(ev.length?ev.map(e=>`${pad(e.day)}/${pad(V.cm)}: ${e.t}`).join('\n'):'Không có sự kiện.');
+ return `<div class="card"><h2>Sinh nhật và ngày giỗ trong tháng</h2><div class="mu">Hôm nay: ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} = ${L[0]}/${L[1]} âm lịch</div>
+ <div class="row"><div><label>Tháng</label><select onchange="V.cm=+this.value;render()">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option ${m===V.cm?'selected':''}>${m}</option>`).join('')}</select></div><div><label>Năm</label><input type="number" value="${V.cy}" onchange="V.cy=+this.value||V.cy;render()"></div></div></div>
+ <div class="card">${ev.length?ev.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--ln);${e.day===td?'font-weight:700;color:var(--ac)':''}"><b>${pad(e.day)}/${pad(V.cm)}</b> ${esc(e.t)}</div>`).join(''):'<span class="mu">Không có sự kiện trong tháng này.</span>'}</div>
+ <div class="card"><h3 style="margin-top:0">Nội dung gửi nhóm Zalo</h3><textarea id="zm" rows="8" readonly>${esc(msg)}</textarea><button class="b g" onclick="$('#zm').select()">Chọn tất cả để sao chép</button><p class="mu">Muốn bot Zalo tự nhắc hằng ngày: xem README (bản triển khai Vercel).</p></div>`}
+function gioHint(v){const d=dm(v),x=$('#gh');if(!x)return;if(!d){x.textContent=v?'Nhập đủ dd/mm/yyyy để quy ra ngày giỗ.':'';return}const l=convertSolar2Lunar(d[0],d[1],d[2],7);x.textContent=`→ Ngày giỗ: ${l[0]}/${l[1]}${l[3]?' (nhuận)':''} âm lịch`}
+function vTree(){
+ const roots=S.people.filter(p=>!p.father&&!p.mother&&kids(p.id).length);
+ if(!P(V.root)&&roots[0])V.root=roots[0].id;
+ const node=(id,d)=>{const p=P(id);if(!p||d>30)return'';const s=sps(id),k=kids(id);
+  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${k.length?'<ul>'+k.sort((a,b)=>(a.birth||'').localeCompare(b.birth||'')).map(c=>node(c.id,d+1)).join('')+'</ul>':''}</li>`};
+ return `<div class="card"><h2>Phả đồ</h2><label>Xem từ thủy tổ / người</label><select onchange="V.root=this.value;render()">${S.people.filter(p=>kids(p.id).length).map(p=>`<option value="${p.id}" ${p.id===V.root?'selected':''}>${esc(p.name)}</option>`).join('')}</select><p class="mu">Chạm vào một người để xem quan hệ chi tiết.</p></div><div class="card wrap"><ul class="t">${node(V.root,0)}</ul></div>`}
+
+function vQuery(){
+ if(!P(V.sel)&&S.people[0])V.sel=S.people[0].id;
+ const p=P(V.sel);if(!p)return'<div class="card">Chưa có dữ liệu.</div>';
+ const par=[P(p.father),P(p.mother)].filter(Boolean);
+ const gp=[];par.forEach(x=>[P(x.father),P(x.mother)].forEach(y=>y&&gp.push(y)));
+ const k=kids(p.id),gk=[];k.forEach(c=>kids(c.id).forEach(x=>gk.push(x)));
+ const ggk=gk.reduce((n,c)=>n+kids(c.id).length,0);
+ const anc=[];let c=p,g=0;while(g++<30){const f=P(c.father)||P(c.mother);if(!f)break;anc.push(f);c=f}
+ return `<div class="card"><h2>Truy vấn quan hệ</h2><select onchange="V.sel=this.value;render()">${S.people.map(x=>`<option value="${x.id}" ${x.id===p.id?'selected':''}>${esc(x.name)} (${esc(x.birth||'?')})</option>`).join('')}</select></div>
+ <div class="card"><h2>${esc(p.name)}</h2><div class="mu">${p.sex==='M'?'Nam':'Nữ'} · Đời thứ ${gen(p.id)} · Sinh: ${esc(p.birth||'chưa rõ')} · ${p.death?'Mất: '+esc(p.death):'Còn sống'}</div>
+ <h3>Cha mẹ</h3>${chips(par)}<h3>Ông bà</h3>${chips(gp)}<h3>Vợ/Chồng</h3>${chips(sps(p.id))}<h3>Anh chị em</h3>${chips(sibs(p.id))}<h3>Con (${k.length})</h3>${chips(k)}<h3>Cháu (${gk.length})</h3>${chips(gk)}${ggk?`<h3>Chắt</h3><span>${ggk} người</span>`:''}
+ <h3>Tổ tiên trực hệ (từ gần đến xa)</h3>${anc.length?anc.map(chip).join('<span class="mu">›</span>'):'<span class="mu">Đây là thủy tổ trong dữ liệu</span>'}</div>`}
+
+function vFam(){
+ if(!S.me){return `<div class="card"><h2>Đăng nhập</h2><label>${SB?'Email':'Tên đăng nhập'}</label><input id="u"><label>Mật khẩu</label><input id="pw" type="password"><div class="err">${esc(V.err)}</div><button class="b" onclick="login()">Đăng nhập</button></div>
+ <div class="card"><h2>Tạo tài khoản</h2><label>Bạn là ai trong gia phả?</label><select id="ru">${opts('')}</select><label>${SB?'Email':'Tên đăng nhập'}</label><input id="ru2"><label>Mật khẩu (từ 4 ký tự)</label><input id="rpw" type="password"><button class="b g" onclick="reg()">Đăng ký</button>${SB?'':'<p class="mu">Tài khoản được lưu trên trình duyệt này.</p>'}</div>`}
+ const p=myP();if(!p)return '<div class="card">Tài khoản chưa gắn với thành viên nào.</div>';
+ const par=[P(p.father),P(p.mother)].filter(Boolean);
+ return `<div class="card"><h2>Gia đình nhỏ của ${esc(p.name)}</h2><div class="mu">Đời thứ ${gen(p.id)} · ${esc(yrs(p))}</div>
+ <h3>Cha mẹ</h3>${chips(par)}<h3>Vợ/Chồng</h3>${chips(sps(p.id))}<h3>Con</h3>${chips(kids(p.id))}<h3>Anh chị em</h3>${chips(sibs(p.id))}
+ <button class="b" onclick="addKid('${p.id}')">+ Thêm con</button><button class="b g" onclick="go('${p.id}')">Xem quan hệ đầy đủ</button></div>`}
+function addKid(id){const p=P(id),s=sps(id)[0];newP(p.sex==='M'?{father:id,mother:s&&s.sex==='F'?s.id:''}:{mother:id,father:s&&s.sex==='M'?s.id:''})}
+async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(s)))}}
+async function reg(){if(SB)return sbReg();const n=$('#ru2').value.trim(),pw=$('#rpw').value,pid=$('#ru').value;
+ if(!n||pw.length<4||!pid){V.err='Hãy chọn người trong gia phả, nhập tên và mật khẩu ≥ 4 ký tự.';return render()}
+ if(S.users.some(u=>u.name===n)){V.err='Tên đăng nhập đã tồn tại.';return render()}
+ S.users.push({name:n,h:await hash(pw),pid});S.me=n;V.err='';save();render()}
+async function login(){if(SB)return sbLogin();const n=$('#u').value.trim(),h=await hash($('#pw').value),u=S.users.find(u=>u.name===n&&u.h===h);
+ if(!u){V.err='Sai tên đăng nhập hoặc mật khẩu.';return render()}
+ S.me=n;V.err='';save();render()}
+function logout(){if(SB){SB.auth.signOut();UID=null;S.pid=null}S.me=null;V.tab='fam';save();render()}
+
+const CFG={url:'',key:''};let SB=null,UID=null;
+async function pull(){const{data,error}=await SB.from('people').select('id,data');if(error)throw error;S.people=data.map(r=>r.data);if(S.people[0]){V.sel=V.root=S.people[0].id}}
+async function sync(){if(!SB||!UID)return;const ok=S.people.map(p=>p.id);await SB.from('people').upsert(S.people.map(p=>({id:p.id,data:p})));const{data}=await SB.from('people').select('id');const rm=(data||[]).map(r=>r.id).filter(i=>!ok.includes(i));if(rm.length)await SB.from('people').delete().in('id',rm)}
+async function setUser(u){UID=u.id;S.me=u.email;let{data}=await SB.from('profiles').select('person_id').eq('user_id',u.id).maybeSingle();
+ if(!data){let pid='';try{pid=localStorage.getItem('gp_pid')||''}catch(e){}if(pid){await SB.from('profiles').insert({user_id:u.id,person_id:pid});data={person_id:pid}}}
+ S.pid=data&&data.person_id}
+async function sbReg(){const e=$('#ru2').value.trim(),pw=$('#rpw').value,pid=$('#ru').value;
+ if(!e||pw.length<6||!pid){V.err='Chọn người trong gia phả, nhập email và mật khẩu từ 6 ký tự.';return render()}
+ try{localStorage.setItem('gp_pid',pid)}catch(x){}
+ const{data,error}=await SB.auth.signUp({email:e,password:pw});if(error){V.err=error.message;return render()}
+ if(data.session){await setUser(data.user);V.err=''}else V.err='Đã gửi email xác nhận. Hãy xác nhận rồi đăng nhập.';render()}
+async function sbLogin(){const{data,error}=await SB.auth.signInWithPassword({email:$('#u').value.trim(),password:$('#pw').value});
+ if(error){V.err='Sai email hoặc mật khẩu.';return render()}await setUser(data.user);V.err='';await pull().catch(()=>{});render()}
+async function boot(){if(CFG.url&&window.supabase){try{SB=supabase.createClient(CFG.url,CFG.key);await pull();S.me=null;const{data}=await SB.auth.getSession();if(data.session)await setUser(data.session.user)}catch(e){SB=null;V.err='Không kết nối được Supabase, đang dùng chế độ cục bộ.'}}render()}
+boot();
+</script>
+</body>
+</html>
