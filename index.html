@@ -217,7 +217,7 @@ async function login(){if(SB)return sbLogin();const n=$('#u').value.trim(),h=awa
  S.me=n;V.err='';save();render()}
 function logout(){if(SB){SB.auth.signOut();UID=null;S.pid=null}S.me=null;V.tab='fam';save();render()}
 
-const CFG={url:'',key:''};let SB=null,UID=null;
+const CFG={url:https://zxtaqmtrrjqgfjrdltbk.supabase.co,key:sb_publishable_5D1YulFH5PuOGv-hSAcQ-g_go0TnrFc};let SB=null,UID=null;
 async function pull(){const{data,error}=await SB.from('people').select('id,data');if(error)throw error;S.people=data.map(r=>r.data);if(S.people[0]){V.sel=V.root=S.people[0].id}}
 async function sync(){if(!SB||!UID)return;const ok=S.people.map(p=>p.id);await SB.from('people').upsert(S.people.map(p=>({id:p.id,data:p})));const{data}=await SB.from('people').select('id');const rm=(data||[]).map(r=>r.id).filter(i=>!ok.includes(i));if(rm.length)await SB.from('people').delete().in('id',rm)}
 async function setUser(u){UID=u.id;S.me=u.email;let{data}=await SB.from('profiles').select('person_id').eq('user_id',u.id).maybeSingle();
