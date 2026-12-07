@@ -192,13 +192,22 @@ function parChg(w){const e=V.edit,fs=$('#f_father'),ms=$('#f_mother'),isF=w==='f
  if(ch&&(!ov||(pv&&(pv.spouses||[]).includes(ov)))){const s=(ch.spouses||[]).find(id=>{const q=P(id);return q&&q.sex===(isF?'F':'M')&&[...os.options].some(o=>o.value===id)});if(s)os.value=s}
  e.father=fs.value;e.mother=ms.value}
 function sexChg(){const x=$('#f_sex').value;$('#f_sp').innerHTML=opts('',x==='M'?'F':'M')}
+function earliest(){return [...S.people].filter(p=>bkey(p)<99999999).sort((x,y)=>bkey(x)-bkey(y))[0]||S.people[0]}
 function vTree(){
- const roots=S.people.filter(p=>!p.father&&!p.mother&&kids(p.id).length);
- if(!P(V.root)&&roots[0])V.root=roots[0].id;
- const node=(id,d)=>{const p=P(id);if(!p||d>30)return'';const s=sps(id),k=kids(id);
-  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${k.length?'<ul>'+k.sort(cmpP(lineage())).map(c=>node(c.id,d+1)).join('')+'</ul>':''}</li>`};
- return `<div class="card"><h2>Phả đồ</h2><label>Xem từ thủy tổ / người</label><select onchange="V.root=this.value;render()">${S.people.filter(p=>kids(p.id).length).map(p=>`<option value="${p.id}" ${p.id===V.root?'selected':''}>${esc(p.name)}</option>`).join('')}</select><p class="mu">Chạm vào một người để xem quan hệ chi tiết.</p></div><div class="card wrap"><ul class="t">${node(V.root,0)}</ul></div>`}
-
+ if(V.meSeen!==S.me){V.meSeen=S.me;V.root='';V.open={}}
+ V.open=V.open||{};
+ const m=myP(),def=m||earliest(),rid=P(V.root)?V.root:(def&&def.id);
+ if(!rid)return '<div class="card">Chưa có dữ liệu.</div>';
+ const rp=P(rid),up=P(rp.father)||P(rp.mother),LN=lineage();
+ const node=(id,rem,d)=>{const p=P(id);if(!p||d>40)return'';const s=sps(id),k=kids(id).sort(cmpP(LN));let sub='';
+  if(k.length){if(rem>1||V.open[id])sub='<ul>'+k.map(c=>node(c.id,V.open[id]?3:rem-1,d+1)).join('')+'</ul>';
+   else sub=`<div style="margin:6px 0 0 4px"><button class="chip" onclick="V.open['${id}']=1;render()">＋ Xem thêm (${k.length} con)</button></div>`}
+  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${sub}</li>`};
+ const sel=[...S.people].sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===rid?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('');
+ return `<div class="card"><h2>Phả đồ</h2><div class="mu">Đang xem từ <b>${esc(rp.name)}</b>${m&&m.id===rid?' (bạn)':''} · hiển thị 3 đời liên tiếp</div>
+ <label>Chọn người</label><select onchange="V.root=this.value;V.open={};render()">${sel}</select>
+ ${up?`<button class="b g" onclick="V.root='${up.id}';V.open={};render()">⬆ Xem đời trên: ${esc(up.name)}</button>`:''}${V.root?`<button class="b g" onclick="V.root='';V.open={};render()">${m?'Về người của tôi':'Về thủy tổ'}</button>`:''}${Object.keys(V.open).length?`<button class="b g" onclick="V.open={};render()">Thu gọn</button>`:''}
+ <p class="mu" style="margin-bottom:0">Chạm vào một người để xem quan hệ chi tiết.</p></div><div class="card wrap"><ul class="t">${node(rid,3,0)}</ul></div>`}
 function vQuery(){
  if(!P(V.sel)&&S.people[0])V.sel=S.people[0].id;
  const p=P(V.sel);if(!p)return'<div class="card">Chưa có dữ liệu.</div>';
@@ -219,7 +228,8 @@ function vFam(){
  const par=[P(p.father),P(p.mother)].filter(Boolean);
  return `<div class="card"><h2>Gia đình nhỏ của ${esc(p.name)}</h2><div class="mu">Đời thứ ${gen(p.id)} · ${esc(yrs(p))}</div>
  <h3>Cha mẹ</h3>${chips(par)}<h3>Vợ/Chồng</h3>${chips(sps(p.id))}<h3>Con</h3>${chips(kids(p.id))}<h3>Anh chị em</h3>${chips(sibs(p.id))}
- <button class="b" onclick="addKid('${p.id}')">+ Thêm con</button><button class="b g" onclick="go('${p.id}')">Xem quan hệ đầy đủ</button></div>`}
+ <button class="b" onclick="addKid('${p.id}')">+ Thêm con</button><button class="b g" onclick="go('${p.id}')">Xem quan hệ đầy đủ</button></div>
+ <div class="card"><h2>Nhận nhắc sinh nhật và ngày giỗ qua Zalo</h2>${/^https:\/\//.test(ZALO_LINK)?`<p class="mu">Bấm nút bên dưới để mở bot Zalo của dòng họ, rồi bấm “Quan tâm” hoặc “Bắt đầu”.</p><a href="${esc(ZALO_LINK)}" target="_blank" rel="noopener" style="display:inline-block;background:var(--ac);color:#fff;padding:9px 14px;border-radius:8px;font-weight:600;text-decoration:none">Liên kết bot Zalo</a>`:'<p class="mu">Bot Zalo chưa được cấu hình. Quản trị viên sẽ cập nhật liên kết sau.</p>'}</div>`}
 function addKid(id){const p=P(id),s=sps(id)[0];newP(p.sex==='M'?{father:id,mother:s&&s.sex==='F'?s.id:''}:{mother:id,father:s&&s.sex==='M'?s.id:''})}
 async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(s)))}}
 async function reg(){if(SB)return sbReg();const n=$('#ru2').value.trim(),pw=$('#rpw').value,pid=$('#ru').value;
@@ -231,6 +241,7 @@ async function login(){if(SB)return sbLogin();const n=$('#u').value.trim(),h=awa
  S.me=n;V.err='';save();render()}
 function logout(){if(SB){SB.auth.signOut();UID=null;S.pid=null}S.me=null;V.tab='fam';save();render()}
 
+const ZALO_LINK='';
 const CFG={url:'https://zxtaqmtrrjqgfjrdltbk.supabase.co',key:'sb_publishable_5D1YulFH5PuOGv-hSAcQ-g_go0TnrFc'};let SB=null,UID=null;
 async function pull(){const{data,error}=await SB.from('people').select('id,data');if(error)throw error;S.people=data.map(r=>r.data);if(S.people[0]){V.sel=V.root=S.people[0].id}}
 async function sync(){if(!SB||!UID)return;const ok=S.people.map(p=>p.id);await SB.from('people').upsert(S.people.map(p=>({id:p.id,data:p})));const{data}=await SB.from('people').select('id');const rm=(data||[]).map(r=>r.id).filter(i=>!ok.includes(i));if(rm.length)await SB.from('people').delete().in('id',rm)}
