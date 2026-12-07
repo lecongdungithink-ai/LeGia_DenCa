@@ -181,13 +181,13 @@ const gioTxt=p=>{const g=gio(p);return g?`${g.d}/${g.m}${g.leap?' nhuận':''} �
 function gioSolar(p,Y){const g=gio(p);if(!g)return null;let r=convertLunar2Solar(g.d,g.m,Y,0,7);if(r&&g.d===30&&convertSolar2Lunar(r[0],r[1],r[2],7)[1]!==g.m)r=convertLunar2Solar(29,g.m,Y,0,7);return r}
 const pad=n=>String(n).padStart(2,'0');
 function events(M,Y){const ev=[];S.people.forEach(p=>{const b=dm(p.birth);
- if(b&&b[1]===M&&!p.death)ev.push({day:b[0],t:`🎂 Sinh nhật ${p.name} (${Y-b[2]} tuổi)`});
- const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({day:r[0],t:`🕯️ Giỗ ${p.name} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
+ if(b&&b[1]===M&&!p.death)ev.push({day:b[0],t:`🎂 Sinh nhật ${nmx(p)} (${Y-b[2]} tuổi)`});
+ const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({day:r[0],t:`🕯️ Giỗ ${nmx(p)} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
  return ev.sort((a,b)=>a.day-b.day)}
 const now=new Date();V.cm=now.getMonth()+1;V.cy=now.getFullYear();
 function vCal(){const ev=events(V.cm,V.cy),td=now.getMonth()+1===V.cm&&now.getFullYear()===V.cy?now.getDate():0,L=convertSolar2Lunar(now.getDate(),now.getMonth()+1,now.getFullYear(),7);
  const msg=`📅 Gia phả – Tháng ${V.cm}/${V.cy}\n`+(ev.length?ev.map(e=>`${pad(e.day)}/${pad(V.cm)}: ${e.t}`).join('\n'):'Không có sự kiện.');
- return `<div class="card"><h2>Sinh nhật và ngày giỗ trong tháng</h2><div class="mu">Hôm nay: ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} = ${L[0]}/${L[1]} âm lịch</div>
+ return `<div class="card"><h2>Sinh nhật và ngày giỗ trong tháng</h2><div class="mu">Hôm nay: ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} = ${L[0]}/${L[1]} âm lịch</div><div class="mu">${myP()?`Xưng hô theo vai vế của ${esc(myP().name)} (đời ${gen(myP().id)})`:'Đăng nhập để hiện cách xưng hô theo vai vế (cụ, ông, bác, chú, cô…).'}</div>
  <div class="row"><div><label>Tháng</label><select onchange="V.cm=+this.value;render()">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option ${m===V.cm?'selected':''}>${m}</option>`).join('')}</select></div><div><label>Năm</label><input type="number" value="${V.cy}" onchange="V.cy=+this.value||V.cy;render()"></div></div></div>
  <div class="card">${ev.length?ev.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--ln);${e.day===td?'font-weight:700;color:var(--ac)':''}"><b>${pad(e.day)}/${pad(V.cm)}</b> ${esc(e.t)}</div>`).join(''):'<span class="mu">Không có sự kiện trong tháng này.</span>'}</div>
  <div class="card"><h3 style="margin-top:0">Nội dung gửi nhóm Zalo</h3><textarea id="zm" rows="8" readonly>${esc(msg)}</textarea><button class="b g" onclick="$('#zm').select()">Chọn tất cả để sao chép</button><p class="mu">Muốn bot Zalo tự nhắc hằng ngày: xem README (bản triển khai Vercel).</p></div>`}
@@ -234,6 +234,40 @@ function rk(p){const par=P(p.father)||P(p.mother);
  const n=rkN(p);if(!n)return'';let t=n===1?'Con trưởng':'Con thứ '+n;const fm=kids(par.id).find(x=>x.sex==='M');if(p.sex==='M'&&fm&&fm.id===p.id&&n>1)t+=' · trưởng nam';return t}
 const famOrd=LN=>{const anc=p=>isIn(p,LN)?(sps(p.id).find(x=>!isIn(x,LN))||p):p,c=cmpP(LN);
  return(a,b)=>{const x=anc(a),y=anc(b);if(x.id!==y.id)return c(x,y);return(isIn(a,LN)-isIn(b,LN))||bkey(a)-bkey(b)}};
+function kin(x,m){
+ if(!m||x.id===m.id)return'';
+ const LN=lineage(),M=x.sex==='M',d=gen(m.id)-gen(x.id);
+ if(sps(m.id).some(s=>s.id===x.id))return M?'Chồng':'Vợ';
+ const inl=isIn(x,LN),b=inl?(sps(x.id).find(s=>!isIn(s,LN))||x):x,dau=inl&&b.id!==x.id;
+ const up=(id,s,o)=>{const q=P(id);if(!q||o[id])return;o[id]=s;up(q.father,s,o);up(q.mother,s,o)};
+ const isA=(a,id,n)=>{n=n||0;const q=P(id);return !!q&&n<40&&(q.father===a||q.mother===a||(!!q.father&&isA(a,q.father,n+1))||(!!q.mother&&isA(a,q.mother,n+1)))};
+ const A={};up(m.father,'P',A);up(m.mother,'M',A);
+ const sd=A[x.id]||sps(x.id).map(s=>A[s.id]).find(Boolean);
+ const sib=(a,c)=>!!a&&!!c&&((a.father&&a.father===c.father)||(a.mother&&a.mother===c.mother));
+ const known=(a,c)=>bkey(a)<99999999&&bkey(c)<99999999;
+ if(d>=2){const w=M?['Ông','ông']:['Bà','bà'];if(gen(x.id)===1)return 'Cụ '+w[1];return d===2?w[0]+(sd?' '+(sd==='P'?'nội':'ngoại'):''):d===3?'Cụ '+w[1]:d===4?'Kỵ '+w[1]:'Tiên tổ'}
+ if(d===1){
+  if(x.id===m.father||x.id===m.mother)return M?'Bố':'Mẹ';
+  if(sps(x.id).some(s=>s.id===m.father||s.id===m.mother))return M?'Bố dượng':'Mẹ kế';
+  const F=P(m.father),Mo=P(m.mother),AF={},AM={},AB={};
+  if(F){AF[F.id]=1;up(F.father,1,AF);up(F.mother,1,AF)}
+  if(Mo){AM[Mo.id]=1;up(Mo.father,1,AM);up(Mo.mother,1,AM)}
+  up(b.father,1,AB);up(b.mother,1,AB);
+  const k=Object.keys(AB),side=k.some(i=>AF[i])?'P':k.some(i=>AM[i])?'M':'',par=side==='P'?F:side==='M'?Mo:null,hoc=side&&!sib(b,par)?' họ':'',bm=b.sex==='M';
+  let t=side==='P'?(bm?(known(b,F)?(bkey(b)<bkey(F)?'Bác':'Chú'):'Bác/Chú'):'Cô'):side==='M'?(bm?'Cậu':'Dì'):(bm?'Bác/Chú':'Cô/Dì');
+  if(dau)t=bm?({'Bác':'Bác gái','Chú':'Thím','Cậu':'Mợ','Bác/Chú':'Bác gái/Thím'}[t]||'Mợ'):'Dượng';
+  return t+hoc}
+ if(d===0){
+  const hoc=sib(b,m)?'':' họ',old=known(b,m)?bkey(b)<bkey(m):null;
+  if(!dau)return (old===null?(M?'Anh/Em':'Chị/Em'):old?(M?'Anh':'Chị'):'Em')+hoc;
+  return (old===null?(M?'Anh rể/Em rể':'Chị dâu/Em dâu'):old?(M?'Anh rể':'Chị dâu'):(M?'Em rể':'Em dâu'))+hoc}
+ const ch=y=>y.father===m.id||y.mother===m.id||sps(m.id).some(s=>y.father===s.id||y.mother===s.id);
+ if(d===-1)return !dau?(ch(x)?'Con':'Cháu'):ch(b)?(M?'Con rể':'Con dâu'):(M?'Cháu rể':'Cháu dâu');
+ if(d===-2){if(dau)return M?'Cháu rể':'Cháu dâu';return 'Cháu'+(b.father&&isA(m.id,b.father)?' nội':b.mother&&isA(m.id,b.mother)?' ngoại':'')}
+ if(d===-3)return dau?(M?'Chắt rể':'Chắt dâu'):'Chắt';
+ if(d===-4)return dau?(M?'Chít rể':'Chít dâu'):'Chít';
+ return 'Hậu duệ'}
+const nmx=p=>{const m=myP();if(!m)return p.name;if(p.id===m.id)return p.name+' (bạn)';const t=kin(p,m);return t?t+' '+p.name:p.name};
 function earliest(){return [...S.people].filter(p=>bkey(p)<99999999).sort((x,y)=>bkey(x)-bkey(y))[0]||S.people[0]}
 function vTree(){
  if(V.meSeen!==S.me){V.meSeen=S.me;V.root='';V.open={}}
