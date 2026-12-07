@@ -216,7 +216,7 @@ function isIn(p,LN){if(p.father||p.mother)return false;const s=sps(p.id);if(!s.l
 function fltOk(p,LN,f){if(f==='all')return true;if(f==='M'||f==='F')return p.sex===f;if(f==='alive')return !p.death;if(f==='dau')return p.sex==='F'&&isIn(p,LN);if(f==='re')return p.sex==='M'&&isIn(p,LN);if(f[0]==='g')return gen(p.id)===+f.slice(1);return true}
 function setF(f){V.flt=V.flt===f?'all':f;V.tab='list';render()}
 function img(file,w,h,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=Math.max(w/i.width,h/i.height),sw=w/s,sh=h/s;c.width=w;c.height=h;c.getContext('2d').drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,0,0,w,h);cb(c.toDataURL('image/jpeg',.75))};i.src=r.result};r.readAsDataURL(file)}
-function up(k,el){const f=el.files&&el.files[0];if(!f)return;const m=k==='avatar'?[160,160]:[1200,300];img(f,m[0],m[1],v=>k==='avatar'?putAvatar(v):putSet(k,v))}
+function up(k,el){const f=el.files&&el.files[0];if(!f)return;const m=k==='avatar'?[160,160]:[1200,600];img(f,m[0],m[1],v=>k==='avatar'?putAvatar(v):putSet(k,v))}
 async function putSet(k,v){S.set[k]=v;V.msg='';save();if(SB){const r=await SB.from('settings').upsert({key:k,value:v});if(r.error){V.msg='Không lưu được ảnh: '+r.error.message;try{await pull()}catch(e){}}}render()}
 async function putAvatar(v){V.msg='';if(SB){const r=await SB.from('profiles').update({avatar:v}).eq('user_id',UID);if(r.error)V.msg='Không lưu được ảnh đại diện: '+r.error.message;else S.avatar=v}else{const u=S.users.find(u=>u.name===S.me);if(u)u.avatar=v;save()}render()}
 async function chPw(){const a=$('#np1').value,b=$('#np2').value,min=SB?6:4;if(a.length<min||a!==b){V.msg='Mật khẩu mới phải từ '+min+' ký tự và nhập khớp ở cả hai ô.';return render()}
