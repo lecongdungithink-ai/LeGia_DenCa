@@ -228,12 +228,20 @@ function accountCard(){const av=myAv();return `<div class="card"><h2>Tài khoả
  <label>Mật khẩu mới</label><input id="np1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu mới</label><input id="np2" type="password" autocomplete="new-password"><button class="b" onclick="chPw()">Đổi mật khẩu</button>
  ${isAdmin()?`<h3>Banner dòng họ (chỉ Admin)</h3><label style="${UB}"><input type="file" accept="image/*" hidden onchange="up('banner',this)">Tải banner dòng họ</label>${okImg(S.set.banner)?`<button class="b g" onclick="putSet('banner','')">Xóa banner</button>`:''}`:''}</div>`}
 const sibCmp=(a,b)=>bkey(a)-bkey(b)||a.name.localeCompare(b.name,'vi');
-function rkN(p){const par=P(p.father)||P(p.mother);if(!par||bkey(p)>=99999999)return 0;return kids(par.id).findIndex(x=>x.id===p.id)+1}
+function rkN(p){const par=bpar(p);if(!par||bkey(p)>=99999999)return 0;return kids(par.id).findIndex(x=>x.id===p.id)+1}
 function rk(p){const par=P(p.father)||P(p.mother);
  if(!par){const b=sps(p.id).find(x=>x.father||x.mother),n=b?rkN(b):0;return n?(p.sex==='F'?'Dâu ':'Rể ')+(n===1?'trưởng':'thứ '+n):''}
- const n=rkN(p);if(!n)return'';let t=n===1?'Con trưởng':'Con thứ '+n;const fm=kids(par.id).find(x=>x.sex==='M');if(p.sex==='M'&&fm&&fm.id===p.id&&n>1)t+=' · trưởng nam';return t}
-const famOrd=LN=>{const anc=p=>isIn(p,LN)?(sps(p.id).find(x=>!isIn(x,LN))||p):p,c=cmpP(LN);
- return(a,b)=>{const x=anc(a),y=anc(b);if(x.id!==y.id)return c(x,y);return(isIn(a,LN)-isIn(b,LN))||bkey(a)-bkey(b)}};
+ const n=rkN(p);if(!n)return'';let t=n===1?'Con trưởng':'Con thứ '+n;const fm=kids(bpar(p).id).find(x=>x.sex==='M');if(p.sex==='M'&&fm&&fm.id===p.id&&n>1)t+=' · trưởng nam';return t}
+const bpar=p=>{const f=P(p.father),m=P(p.mother),LN=lineage();return f&&!isIn(f,LN)?f:(m&&!isIn(m,LN)?m:(f||m))};
+function roots(){const LN=lineage();return S.people.filter(p=>!p.father&&!p.mother&&!isIn(p,LN)).sort(sibCmp)}
+function skey(p,o){if(o[p.id])return o[p.id];o[p.id]=[9999];const LN=lineage();
+ if(isIn(p,LN)){const b=sps(p.id).find(s=>!isIn(s,LN));return o[p.id]=b?skey(b,o):[9999]}
+ const par=bpar(p),k=bkey(p)<99999999?0:1000;
+ if(!par)return o[p.id]=[k+Math.max(0,roots().findIndex(x=>x.id===p.id))];
+ const i=kids(par.id).findIndex(x=>x.id===p.id);return o[p.id]=skey(par,o).concat(i<0?9999:k+i)}
+const famOrd=LN=>{const anc=p=>isIn(p,LN)?(sps(p.id).find(x=>!isIn(x,LN))||p):p,memo={};
+ const cp=(u,v)=>{for(let i=0;i<Math.max(u.length,v.length);i++){const d=(u[i]??-1)-(v[i]??-1);if(d)return d}return 0};
+ return(a,b)=>{const x=anc(a),y=anc(b);if(x.id!==y.id)return gen(x.id)-gen(y.id)||cp(skey(x,memo),skey(y,memo))||bkey(x)-bkey(y);return(isIn(a,LN)-isIn(b,LN))||bkey(a)-bkey(b)}};
 function kin(x,m){
  if(!m||x.id===m.id)return'';
  const LN=lineage(),M=x.sex==='M',d=gen(m.id)-gen(x.id);
@@ -244,7 +252,7 @@ function kin(x,m){
  const A={};up(m.father,'P',A);up(m.mother,'M',A);
  const sd=A[x.id]||sps(x.id).map(s=>A[s.id]).find(Boolean);
  const sib=(a,c)=>!!a&&!!c&&((a.father&&a.father===c.father)||(a.mother&&a.mother===c.mother));
- const known=(a,c)=>bkey(a)<99999999&&bkey(c)<99999999;
+ const memo={},older=(a,c)=>{const u=skey(a,memo),v=skey(c,memo);for(let i=0;i<Math.max(u.length,v.length);i++){const x=u[i]??-1,y=v[i]??-1;if(x!==y)return(x>=1000||y>=1000)?null:x<y}return null};
  if(d>=2){const w=M?['Ông','ông']:['Bà','bà'];if(gen(x.id)===1)return 'Cụ '+w[1];return d===2?w[0]+(sd?' '+(sd==='P'?'nội':'ngoại'):''):d===3?'Cụ '+w[1]:d===4?'Kỵ '+w[1]:'Tiên tổ'}
  if(d===1){
   if(x.id===m.father||x.id===m.mother)return M?'Bố':'Mẹ';
@@ -254,11 +262,11 @@ function kin(x,m){
   if(Mo){AM[Mo.id]=1;up(Mo.father,1,AM);up(Mo.mother,1,AM)}
   up(b.father,1,AB);up(b.mother,1,AB);
   const k=Object.keys(AB),side=k.some(i=>AF[i])?'P':k.some(i=>AM[i])?'M':'',par=side==='P'?F:side==='M'?Mo:null,hoc=side&&!sib(b,par)?' họ':'',bm=b.sex==='M';
-  let t=side==='P'?(bm?(known(b,F)?(bkey(b)<bkey(F)?'Bác':'Chú'):'Bác/Chú'):'Cô'):side==='M'?(bm?'Cậu':'Dì'):(bm?'Bác/Chú':'Cô/Dì');
+  let t=side==='P'?(bm?(older(b,F)===null?'Bác/Chú':older(b,F)?'Bác':'Chú'):'Cô'):side==='M'?(bm?'Cậu':'Dì'):(bm?'Bác/Chú':'Cô/Dì');
   if(dau)t=bm?({'Bác':'Bác gái','Chú':'Thím','Cậu':'Mợ','Bác/Chú':'Bác gái/Thím'}[t]||'Mợ'):'Dượng';
   return t+hoc}
  if(d===0){
-  const hoc=sib(b,m)?'':' họ',old=known(b,m)?bkey(b)<bkey(m):null;
+  const hoc=sib(b,m)?'':' họ',old=older(b,m);
   if(!dau)return (old===null?(M?'Anh/Em':'Chị/Em'):old?(M?'Anh':'Chị'):'Em')+hoc;
   return (old===null?(M?'Anh rể/Em rể':'Chị dâu/Em dâu'):old?(M?'Anh rể':'Chị dâu'):(M?'Em rể':'Em dâu'))+hoc}
  const ch=y=>y.father===m.id||y.mother===m.id||sps(m.id).some(s=>y.father===s.id||y.mother===s.id);
