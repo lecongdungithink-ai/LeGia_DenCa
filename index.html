@@ -111,14 +111,14 @@ function vList(){
  h+=S.me?`<button class="b" onclick="newP()">+ Thêm thành viên</button>`:`<p class="mu" style="margin:8px 0 0">Đăng nhập ở mục “Gia đình tôi” để thêm hoặc sửa thành viên.</p>`;
  h+='</div>';
  if(V.edit)h+=form();
- h+=`<div class="card wrap"><table><thead><tr><th>Đời</th><th>Họ tên</th><th>Giới</th><th>Sinh</th><th>Mất</th><th>Giỗ (ÂL)</th><th>Cha</th><th>Mẹ</th><th>Vợ/Chồng</th><th>Con</th>${S.me?'<th></th>':''}</tr></thead><tbody id="tb"></tbody></table></div>`;
+ h+=`<div class="card wrap"><table><thead><tr><th>Đời</th><th>Họ tên</th><th>Thứ tự</th><th>Giới</th><th>Sinh</th><th>Mất</th><th>Giỗ (ÂL)</th><th>Cha</th><th>Mẹ</th><th>Vợ/Chồng</th><th>Con</th>${S.me?'<th></th>':''}</tr></thead><tbody id="tb"></tbody></table></div>`;
  if(isAdmin())h+=`<details class="card"><summary><b>Sao lưu / nhập dữ liệu</b></summary><textarea id="bk" rows="5" placeholder="Dán JSON để nhập…"></textarea><button class="b g" onclick="$('#bk').value=JSON.stringify(S.people)">Xuất JSON</button><button class="b" onclick="imp()">Nhập JSON</button></details>`;
  return h}
 function rows(){const q=V.q.trim().toLowerCase();
- const LN=lineage(),a=S.people.filter(p=>(!q||p.name.toLowerCase().includes(q))&&fltOk(p,LN,V.flt||'all')).sort(cmpP(lineage()));
+ const LN=lineage(),a=S.people.filter(p=>(!q||p.name.toLowerCase().includes(q))&&fltOk(p,LN,V.flt||'all')).sort(famOrd(LN));
  const tb=$('#tb');if(!tb)return;
- tb.innerHTML=a.map(p=>`<tr><td>${gen(p.id)}</td><td><a onclick="go('${p.id}')">${esc(p.name)}</a></td><td>${p.sex==='M'?'Nam':'Nữ'}</td><td>${esc(p.birth)}</td><td>${esc(p.death)}</td><td>${gioTxt(p)}</td><td>${nm(p.father)}</td><td>${nm(p.mother)}</td><td>${sps(p.id).map(s=>nm(s.id)).join(', ')||'—'}</td><td>${kids(p.id).length}</td>${S.me?(canEdit(p.id)?`<td><a onclick="edit('${p.id}')">Sửa</a> · <a onclick="del('${p.id}')">${V.del===p.id?'Xác nhận xóa?':'Xóa'}</a></td>`:'<td>—</td>'):''}</tr>`).join('')||'<tr><td colspan="10" class="mu">Không có kết quả</td></tr>'}
-function opts(sel,sex,cy,keep){const LN=lineage(),ex=V.edit&&V.edit.id;return '<option value="">— không —</option>'+S.people.filter(p=>p.id!==ex&&(!V.edit||isAdmin()||inHouse(p.id)||p.id===sel)&&(!sex||p.sex===sex)&&(!cy||okPar(p,cy)||(keep&&p.id===sel))).sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
+ tb.innerHTML=a.map(p=>`<tr><td>${gen(p.id)}</td><td><a onclick="go('${p.id}')">${esc(p.name)}</a></td><td>${esc(rk(p))||'—'}</td><td>${p.sex==='M'?'Nam':'Nữ'}</td><td>${esc(p.birth)}</td><td>${esc(p.death)}</td><td>${gioTxt(p)}</td><td>${nm(p.father)}</td><td>${nm(p.mother)}</td><td>${sps(p.id).map(s=>nm(s.id)).join(', ')||'—'}</td><td>${kids(p.id).length}</td>${S.me?(canEdit(p.id)?`<td><a onclick="edit('${p.id}')">Sửa</a> · <a onclick="del('${p.id}')">${V.del===p.id?'Xác nhận xóa?':'Xóa'}</a></td>`:'<td>—</td>'):''}</tr>`).join('')||'<tr><td colspan="10" class="mu">Không có kết quả</td></tr>'}
+function opts(sel,sex,cy,keep){const LN=lineage(),ex=V.edit&&V.edit.id;return '<option value="">— không —</option>'+S.people.filter(p=>p.id!==ex&&(!V.edit||isAdmin()||inHouse(p.id)||p.id===sel)&&(!sex||p.sex===sex)&&(!cy||okPar(p,cy)||(keep&&p.id===sel))).sort(famOrd(LN)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
 function newP(pre){V.edit=Object.assign({id:'',name:'',sex:'M',birth:'',death:'',father:'',mother:'',spouses:[]},pre||{});V.tab='list';render();window.scrollTo(0,0)}
 function edit(id){if(!canEdit(id))return;V.edit=JSON.parse(JSON.stringify(P(id)));render();window.scrollTo(0,0)}
 function form(){const e=V.edit;
@@ -228,8 +228,12 @@ function accountCard(){const av=myAv();return `<div class="card"><h2>Tài khoả
  <label>Mật khẩu mới</label><input id="np1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu mới</label><input id="np2" type="password" autocomplete="new-password"><button class="b" onclick="chPw()">Đổi mật khẩu</button>
  ${isAdmin()?`<h3>Banner dòng họ (chỉ Admin)</h3><label style="${UB}"><input type="file" accept="image/*" hidden onchange="up('banner',this)">Tải banner dòng họ</label>${okImg(S.set.banner)?`<button class="b g" onclick="putSet('banner','')">Xóa banner</button>`:''}`:''}</div>`}
 const sibCmp=(a,b)=>bkey(a)-bkey(b)||a.name.localeCompare(b.name,'vi');
-function rk(p){const par=P(p.father)||P(p.mother);if(!par||bkey(p)>=99999999)return'';const s=kids(par.id),i=s.findIndex(x=>x.id===p.id);if(i<0)return'';
- let t=i===0?'Con trưởng':'Con thứ '+(i+1);const fm=s.find(x=>x.sex==='M');if(p.sex==='M'&&fm&&fm.id===p.id&&i>0)t+=' · trưởng nam';return t}
+function rkN(p){const par=P(p.father)||P(p.mother);if(!par||bkey(p)>=99999999)return 0;return kids(par.id).findIndex(x=>x.id===p.id)+1}
+function rk(p){const par=P(p.father)||P(p.mother);
+ if(!par){const b=sps(p.id).find(x=>x.father||x.mother),n=b?rkN(b):0;return n?(p.sex==='F'?'Dâu ':'Rể ')+(n===1?'trưởng':'thứ '+n):''}
+ const n=rkN(p);if(!n)return'';let t=n===1?'Con trưởng':'Con thứ '+n;const fm=kids(par.id).find(x=>x.sex==='M');if(p.sex==='M'&&fm&&fm.id===p.id&&n>1)t+=' · trưởng nam';return t}
+const famOrd=LN=>{const anc=p=>isIn(p,LN)?(sps(p.id).find(x=>!isIn(x,LN))||p):p,c=cmpP(LN);
+ return(a,b)=>{const x=anc(a),y=anc(b);if(x.id!==y.id)return c(x,y);return(isIn(a,LN)-isIn(b,LN))||bkey(a)-bkey(b)}};
 function earliest(){return [...S.people].filter(p=>bkey(p)<99999999).sort((x,y)=>bkey(x)-bkey(y))[0]||S.people[0]}
 function vTree(){
  if(V.meSeen!==S.me){V.meSeen=S.me;V.root='';V.open={}}
@@ -240,8 +244,8 @@ function vTree(){
  const node=(id,rem,d)=>{const p=P(id);if(!p||d>40)return'';const s=sps(id),k=kids(id);let sub='';
   if(k.length){if(rem>1||V.open[id])sub='<ul>'+k.map(c=>node(c.id,V.open[id]?3:rem-1,d+1)).join('')+'</ul>';
    else sub=`<div style="margin:6px 0 0 4px"><button class="chip" onclick="V.open['${id}']=1;render()">＋ Xem thêm (${k.length} con)</button></div>`}
-  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)}${rk(p)?' · '+rk(p):''} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)).join(', ')}</small>`:''}</span>${sub}</li>`};
- const sel=[...S.people].sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===rid?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('');
+  return `<li><span class="n ${p.sex==='M'?'m':'f'}" onclick="go('${id}')"><b>${esc(p.name)}</b><small>Đời ${gen(id)}${rk(p)?' · '+rk(p):''} · ${esc(yrs(p))}</small>${s.length?`<small>⚭ ${s.map(x=>esc(x.name)+(rk(x)?' ('+esc(rk(x).toLowerCase())+')':'')).join(', ')}</small>`:''}</span>${sub}</li>`};
+ const sel=[...S.people].sort(famOrd(LN)).map(p=>`<option value="${p.id}" ${p.id===rid?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('');
  return `<div class="card"><h2>Phả đồ</h2><div class="mu">Đang xem từ <b>${esc(rp.name)}</b>${m&&m.id===rid?' (bạn)':''} · hiển thị 3 đời liên tiếp</div>
  <label>Chọn người</label><select onchange="V.root=this.value;V.open={};render()">${sel}</select>
  ${up?`<button class="b g" onclick="V.root='${up.id}';V.open={};render()">⬆ Xem đời trên: ${esc(up.name)}</button>`:''}${V.root?`<button class="b g" onclick="V.root='';V.open={};render()">${m?'Về người của tôi':'Về thủy tổ'}</button>`:''}${Object.keys(V.open).length?`<button class="b g" onclick="V.open={};render()">Thu gọn</button>`:''}
