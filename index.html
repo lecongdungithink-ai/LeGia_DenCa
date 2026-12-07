@@ -95,7 +95,7 @@ function render(){LNc=null;HC=null;
  const T=[['list','Danh sách'],['tree','Phả đồ'],['query','Truy vấn'],['cal','Nhắc lịch'],['fam','Gia đình tôi']];
  $('#nav').innerHTML=T.map(t=>`<button class="${V.tab===t[0]?'on':''}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
  $('#app').innerHTML=({list:vList,tree:vTree,query:vQuery,cal:vCal,fam:vFam})[V.tab]();
- if(V.tab==='list'){rows();if(V.edit){gioHint(V.edit.death);ageWarn()}}
+ if(V.tab==='list'){rows();if(V.edit)gioHint(V.edit.death)}
 }
 function stats(){const a=S.people,g=a.map(p=>gen(p.id));
  return `<div class="st"><div><b>${a.length}</b>thành viên</div><div><b>${a.filter(p=>p.sex==='M').length}</b>nam</div><div><b>${a.filter(p=>p.sex==='F').length}</b>nữ</div><div><b>${a.length?Math.max(...g):0}</b>đời</div><div><b>${a.filter(p=>!p.death).length}</b>còn sống</div></div>`}
@@ -111,7 +111,7 @@ function rows(){const q=V.q.trim().toLowerCase();
  const a=S.people.filter(p=>!q||p.name.toLowerCase().includes(q)).sort(cmpP(lineage()));
  const tb=$('#tb');if(!tb)return;
  tb.innerHTML=a.map(p=>`<tr><td>${gen(p.id)}</td><td><a onclick="go('${p.id}')">${esc(p.name)}</a></td><td>${p.sex==='M'?'Nam':'Nữ'}</td><td>${esc(p.birth)}</td><td>${esc(p.death)}</td><td>${gioTxt(p)}</td><td>${nm(p.father)}</td><td>${nm(p.mother)}</td><td>${sps(p.id).map(s=>nm(s.id)).join(', ')||'—'}</td><td>${kids(p.id).length}</td>${S.me?(canEdit(p.id)?`<td><a onclick="edit('${p.id}')">Sửa</a> · <a onclick="del('${p.id}')">${V.del===p.id?'Xác nhận xóa?':'Xóa'}</a></td>`:'<td>—</td>'):''}</tr>`).join('')||'<tr><td colspan="10" class="mu">Không có kết quả</td></tr>'}
-function opts(sel,sex,cy,keep){const LN=lineage(),ex=V.edit&&V.edit.id;return '<option value="">— không —</option>'+S.people.filter(p=>p.id!==ex&&(!V.edit||isAdmin()||inHouse(p.id)||p.id===sel)&&(!sex||p.sex===sex)).sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})${cy&&offPar(p,cy)?' ⚠':''}</option>`).join('')}
+function opts(sel,sex,cy,keep){const LN=lineage(),ex=V.edit&&V.edit.id;return '<option value="">— không —</option>'+S.people.filter(p=>p.id!==ex&&(!V.edit||isAdmin()||inHouse(p.id)||p.id===sel)&&(!sex||p.sex===sex)&&(!cy||okPar(p,cy)||(keep&&p.id===sel))).sort(cmpP(LN)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${esc(p.birth||'?')})</option>`).join('')}
 function newP(pre){V.edit=Object.assign({id:'',name:'',sex:'M',birth:'',death:'',father:'',mother:'',spouses:[]},pre||{});V.tab='list';render();window.scrollTo(0,0)}
 function edit(id){if(!canEdit(id))return;V.edit=JSON.parse(JSON.stringify(P(id)));render();window.scrollTo(0,0)}
 function form(){const e=V.edit;
@@ -120,11 +120,10 @@ function form(){const e=V.edit;
  <div class="row"><div><label>Giới tính</label><select id="f_sex" onchange="sexChg()"><option value="M" ${e.sex==='M'?'selected':''}>Nam</option><option value="F" ${e.sex==='F'?'selected':''}>Nữ</option></select></div>
  <div><label>Ngày/năm sinh</label><input id="f_birth" placeholder="vd 15/03/1950 hoặc 1950" value="${esc(e.birth)}" oninput="parRefresh()"></div>
  <div><label>Ngày mất dương lịch (nếu có)</label><input id="f_death" placeholder="dd/mm/yyyy" value="${esc(e.death)}" oninput="gioHint(this.value)"><div class="mu" id="gh"></div></div></div>
- <div class="row"><div><label>Cha</label><select id="f_father" onchange="parChg('f')">${opts(e.father,'M',yr(e.birth),1)}</select><div class="mu" style="font-size:12px">⚠ đánh dấu người chênh lệch tuổi với con ngoài 17–45; vẫn chọn được nhưng cần xác nhận khi lưu.</div></div>
+ <div class="row"><div><label>Cha</label><select id="f_father" onchange="parChg('f')">${opts(e.father,'M',yr(e.birth),1)}</select><div class="mu" style="font-size:12px">Chỉ hiện người hơn con 17–50 tuổi (sau khi nhập năm sinh của con).</div></div>
  <div><label>Mẹ</label><select id="f_mother" onchange="parChg('m')">${opts(e.mother,'F',yr(e.birth),1)}</select></div>
  <div><label>Vợ/Chồng</label><select id="f_sp">${opts((e.spouses||[])[0],e.sex==='M'?'F':'M')}</select></div></div>
  <div class="err">${esc(V.err)}</div>
- <div id="wn" class="mu" style="color:#b9770e"></div><label id="wl" style="display:none;color:var(--tx)"><input type="checkbox" id="f_ok" style="width:auto;margin-right:6px">Tôi xác nhận đây là trường hợp ngoại lệ có thật</label>
  <button class="b" onclick="saveP()">Lưu</button><button class="b g" onclick="V.edit=null;V.err='';render()">Hủy</button></div>`}
 function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
  if(!v('name')){V.err='Vui lòng nhập họ tên.';V.edit=Object.assign(e,{});return render()}
@@ -132,7 +131,7 @@ function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
  const np={id,name:v('name'),sex:v('sex'),birth:v('birth'),death:v('death'),father:v('father'),mother:v('mother'),spouses:v('sp')?[v('sp')]:[]};Object.assign(e,{...np,id:e.id});
  if(np.father===id||np.mother===id||np.spouses[0]===id){V.err='Quan hệ không hợp lệ.';return render()}
  const sp0=np.spouses[0]&&P(np.spouses[0]);if(sp0&&sp0.sex===np.sex){V.err='Vợ/chồng phải khác giới tính.';return render()}
- const cy=yr(np.birth),bad=[np.father,np.mother].map(P).filter(Boolean).find(q=>cy&&offPar(q,cy));if(bad&&!($('#f_ok')&&$('#f_ok').checked)){V.err='Chênh lệch tuổi giữa '+bad.name+' và con nằm ngoài 17–45 tuổi. Hãy tích ô xác nhận ngoại lệ nếu đúng.';return render()}
+ const cy=yr(np.birth),bad=[np.father,np.mother].map(P).filter(Boolean).find(q=>cy&&!okPar(q,cy));if(bad){V.err=bad.name+' không hợp lệ: cha mẹ phải hơn con 17–50 tuổi (theo năm sinh).';return render()}
  if(!isAdmin()){const sp=np.spouses[0]&&P(np.spouses[0]),g1=!np.father&&!np.mother&&!(sp&&(sp.father||sp.mother));let m='';
   if(g1)m='Chỉ Admin được thêm hoặc sửa người ở đời 1.';
   else if(old?!canEdit(old.id):![np.father,np.mother,np.spouses[0]].some(x=>x&&inHouse(x)))m=old?'Bạn không có quyền sửa người này.':'Bạn chỉ được thêm người thuộc nhà của mình (con cháu hoặc vợ/chồng).';
@@ -192,15 +191,11 @@ const sur=p=>(p.name||'').trim().split(/\s+/)[0];
 function lineage(){if(LNc!==null)return LNc;const g=S.people.filter(p=>p.sex==='M'&&gen(p.id)===1),c=g.filter(p=>kids(p.id).length),s=(c.length?c:g).sort((a,b)=>bkey(a)-bkey(b))[0];return LNc=s?sur(s):''}
 const cmpP=LN=>(a,b)=>(Math.floor(bkey(a)/10000)-Math.floor(bkey(b)/10000))||((sur(a)===LN?0:1)-(sur(b)===LN?0:1))||(bkey(a)-bkey(b))||a.name.localeCompare(b.name,'vi');
 const yr=s=>{const m=/\d{4}/.exec(s||'');return m?+m[0]:0};
-const offPar=(p,cy)=>{const y=yr(p.birth);return !!y&&(cy-y<17||cy-y>45)};
-function ageWarn(){if(!$('#wn'))return;const cy=yr($('#f_birth').value),w=[];
- [['f_father','Cha'],['f_mother','Mẹ']].forEach(a=>{const q=P($('#'+a[0]).value);if(cy&&q&&offPar(q,cy))w.push(a[1]+' '+q.name+' chênh '+(cy-yr(q.birth))+' tuổi so với con')});
- $('#wn').innerHTML=w.length?'⚠ '+esc(w.join('; '))+' (thường 17–45).':'';const L=$('#wl'),k=w.join('|');L.style.display=w.length?'block':'none';if(L.dataset.k!==k){L.dataset.k=k;$('#f_ok').checked=false}}
-const okPar=(p,cy)=>{const y=yr(p.birth);return y&&cy-y>=17&&cy-y<=45};
-function parRefresh(){const cy=yr($('#f_birth').value),e=V.edit,fs=$('#f_father'),ms=$('#f_mother'),f=fs.value,m=ms.value;fs.innerHTML=opts(f,'M',cy);ms.innerHTML=opts(m,'F',cy);e.father=fs.value;e.mother=ms.value;ageWarn()}
+const okPar=(p,cy)=>{const y=yr(p.birth);return y&&cy-y>=17&&cy-y<=50};
+function parRefresh(){const cy=yr($('#f_birth').value),e=V.edit,fs=$('#f_father'),ms=$('#f_mother'),f=fs.value,m=ms.value;fs.innerHTML=opts(f,'M',cy);ms.innerHTML=opts(m,'F',cy);e.father=fs.value;e.mother=ms.value}
 function parChg(w){const e=V.edit,fs=$('#f_father'),ms=$('#f_mother'),isF=w==='f',ch=P(isF?fs.value:ms.value),pv=P(isF?e.father:e.mother),os=isF?ms:fs,ov=os.value;
  if(ch&&(!ov||(pv&&(pv.spouses||[]).includes(ov)))){const s=(ch.spouses||[]).find(id=>{const q=P(id);return q&&q.sex===(isF?'F':'M')&&[...os.options].some(o=>o.value===id)});if(s)os.value=s}
- e.father=fs.value;e.mother=ms.value;ageWarn()}
+ e.father=fs.value;e.mother=ms.value}
 function sexChg(){const x=$('#f_sex').value;$('#f_sp').innerHTML=opts('',x==='M'?'F':'M')}
 let HC=null;
 const isAdmin=()=>{if(SB)return S.role==='admin';const u=S.users.find(u=>u.name===S.me);return !!u&&(u.role||(S.users[0]===u?'admin':'member'))==='admin'};
