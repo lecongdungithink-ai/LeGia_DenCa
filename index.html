@@ -90,7 +90,7 @@ function tab(t){V.tab=t;V.edit=null;V.err='';V.msg='';render()}
 const myP=()=>{if(SB)return P(S.pid);const u=S.users.find(u=>u.name===S.me);return u?P(u.pid):null};
 
 function render(){LNc=null;HC=null;
- $('#who').textContent=S.me?'Xin chào, '+S.me:'Chưa đăng nhập';
+ $('#who').textContent=S.me?'Xin chào, '+S.me+' · '+(isAdmin()?'Admin':'Thành viên'):'Chưa đăng nhập';
  $('#hb').innerHTML=S.me?'<button class="b g" style="margin:0" onclick="logout()">Đăng xuất</button>':'';
  const T=[['list','Danh sách'],['tree','Phả đồ'],['query','Truy vấn'],['cal','Nhắc lịch'],['fam','Gia đình tôi']];
  $('#nav').innerHTML=T.map(t=>`<button class="${V.tab===t[0]?'on':''}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
@@ -134,8 +134,8 @@ function saveP(){const e=V.edit,v=i=>$('#f_'+i).value.trim();
  const cy=yr(np.birth),bad=[np.father,np.mother].map(P).filter(Boolean).find(q=>cy&&!okPar(q,cy));if(bad){V.err=bad.name+' không hợp lệ: cha mẹ phải hơn con 17–50 tuổi (theo năm sinh).';return render()}
  if(!isAdmin()){const sp=np.spouses[0]&&P(np.spouses[0]),g1=!np.father&&!np.mother&&!(sp&&(sp.father||sp.mother));let m='';
   if(g1)m='Chỉ Admin được thêm hoặc sửa người ở đời 1.';
-  else if(old?!canEdit(old.id):![np.father,np.mother,np.spouses[0]].some(x=>x&&inHouse(x)))m=old?'Bạn không có quyền sửa người này.':'Bạn chỉ được thêm người thuộc nhà của mình (con cháu hoặc vợ/chồng).';
-  else if(sp&&!inHouse(sp.id))m='Chỉ được liên kết vợ/chồng thuộc nhà của bạn.';
+  else if(old?!canEdit(old.id):!isRootLink(np))m=old?'Bạn không có quyền sửa người này.':'Bạn chỉ được thêm con hoặc vợ/chồng của mình.';
+  else if(sp&&!inHouse(sp.id)&&!(old&&(old.spouses||[]).includes(sp.id)))m='Chỉ được liên kết vợ/chồng thuộc gia đình nhỏ của bạn.';
   if(m){V.err=m;return render()}}
  if(old)S.people[S.people.indexOf(old)]=np;else S.people.push(np);
  S.people.forEach(p=>{if(p.id===id)return;p.spouses=(p.spouses||[]).filter(x=>x!==id);});
@@ -199,7 +199,8 @@ function parChg(w){const e=V.edit,fs=$('#f_father'),ms=$('#f_mother'),isF=w==='f
 function sexChg(){const x=$('#f_sex').value;$('#f_sp').innerHTML=opts('',x==='M'?'F':'M')}
 let HC=null;
 const isAdmin=()=>{if(SB)return S.role==='admin';const u=S.users.find(u=>u.name===S.me);return !!u&&(u.role||(S.users[0]===u?'admin':'member'))==='admin'};
-const inHouse=id=>{if(!HC){HC=new Set();const m=myP();if(m){const q=[m.id];while(q.length){const x=q.pop();if(HC.has(x))continue;HC.add(x);sps(x).forEach(s=>HC.add(s.id));kids(x).forEach(c=>q.push(c.id))}}}return HC.has(id)};
+const inHouse=id=>{if(!HC){HC=new Set();const m=myP();if(m){const A=[m.id,...sps(m.id).map(s=>s.id)];A.forEach(x=>{HC.add(x);kids(x).forEach(c=>HC.add(c.id))})}}return HC.has(id)};
+const isRootLink=np=>{const m=myP(),R=m?[m.id,...sps(m.id).map(s=>s.id)]:[];return R.includes(np.father)||R.includes(np.mother)||(!!m&&np.spouses[0]===m.id)};
 const canEdit=id=>S.me?(isAdmin()||(inHouse(id)&&gen(id)!==1)):false;
 function earliest(){return [...S.people].filter(p=>bkey(p)<99999999).sort((x,y)=>bkey(x)-bkey(y))[0]||S.people[0]}
 function vTree(){
@@ -235,7 +236,7 @@ function vFam(){
  <div class="card"><h2>Tạo tài khoản</h2><label>Bạn là ai trong gia phả?</label><select id="ru">${opts('')}</select><label>${SB?'Email':'Tên đăng nhập'}</label><input id="ru2"><label>Mật khẩu (từ 4 ký tự)</label><input id="rpw" type="password"><button class="b g" onclick="reg()">Đăng ký</button>${SB?'':'<p class="mu">Tài khoản được lưu trên trình duyệt này.</p>'}</div>`}
  const p=myP();if(!p)return '<div class="card">Tài khoản chưa gắn với thành viên nào.</div>';
  const par=[P(p.father),P(p.mother)].filter(Boolean);
- return `<div class="card"><h2>Gia đình nhỏ của ${esc(p.name)}</h2><div class="mu">Đời thứ ${gen(p.id)} · ${esc(yrs(p))}</div><div class="mu"><b>${isAdmin()?'Quyền: Admin (sửa toàn bộ, kể cả đời 1)':'Quyền: Thành viên'}</b>${isAdmin()?'':` · được thêm/sửa ${(inHouse(p.id),HC.size)} người thuộc nhà bạn (không gồm đời 1)`}</div>
+ return `<div class="card"><h2>Gia đình nhỏ của ${esc(p.name)}</h2><div class="mu">Đời thứ ${gen(p.id)} · ${esc(yrs(p))}</div><div class="mu"><b>${isAdmin()?'Quyền: Admin (sửa toàn bộ, kể cả đời 1)':'Quyền: Thành viên'}</b>${isAdmin()?'':` · được thêm/sửa gia đình nhỏ của bạn (bản thân, vợ/chồng, con: ${(inHouse(p.id),HC.size)} người; không gồm đời 1)`}</div>
  <h3>Cha mẹ</h3>${chips(par)}<h3>Vợ/Chồng</h3>${chips(sps(p.id))}<h3>Con</h3>${chips(kids(p.id))}<h3>Anh chị em</h3>${chips(sibs(p.id))}
  <button class="b" onclick="addKid('${p.id}')">+ Thêm con</button><button class="b g" onclick="go('${p.id}')">Xem quan hệ đầy đủ</button></div>
  <div class="card"><h2>Nhận nhắc sinh nhật và ngày giỗ qua Zalo</h2>${/^https:\/\//.test(ZALO_LINK)?`<p class="mu">Bấm nút bên dưới để mở bot Zalo của dòng họ, rồi bấm “Quan tâm” hoặc “Bắt đầu”.</p><a href="${esc(ZALO_LINK)}" target="_blank" rel="noopener" style="display:inline-block;background:var(--ac);color:#fff;padding:9px 14px;border-radius:8px;font-weight:600;text-decoration:none">Liên kết bot Zalo</a>`:'<p class="mu">Bot Zalo chưa được cấu hình. Quản trị viên sẽ cập nhật liên kết sau.</p>'}</div>`}
@@ -262,7 +263,7 @@ async function sync(){if(!SB||!UID)return;let bad=0;
  for(const id in SNAP)if(!S.people.some(p=>p.id===id)){const r=await SB.from('people').delete().eq('id',id).select('id');if(r.error||!(r.data||[]).length)bad++}
  try{await pull()}catch(e){}
  V.msg=bad?'Có '+bad+' thay đổi bị từ chối do không đủ quyền. Dữ liệu đã được tải lại từ máy chủ.':'';render()}
-async function setUser(u){UID=u.id;S.me=u.email;let{data}=await SB.from('profiles').select('person_id,role').eq('user_id',u.id).maybeSingle();
+async function setUser(u){UID=u.id;S.me=u.email;let{data,error:pe}=await SB.from('profiles').select('person_id,role').eq('user_id',u.id).maybeSingle();if(pe)V.msg='Không đọc được vai trò: '+pe.message;
  if(!data){let pid='';try{pid=localStorage.getItem('gp_pid')||''}catch(e){}if(pid){await SB.from('profiles').insert({user_id:u.id,person_id:pid});data={person_id:pid}}}
  S.pid=data&&data.person_id;S.role=data&&data.role}
 async function sbReg(){const e=$('#ru2').value.trim(),pw=$('#rpw').value,pid=$('#ru').value;
