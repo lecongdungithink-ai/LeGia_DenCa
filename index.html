@@ -181,16 +181,18 @@ const gioTxt=p=>{const g=gio(p);return g?`${g.d}/${g.m}${g.leap?' nhuận':''} �
 function gioSolar(p,Y){const g=gio(p);if(!g)return null;let r=convertLunar2Solar(g.d,g.m,Y,0,7);if(r&&g.d===30&&convertSolar2Lunar(r[0],r[1],r[2],7)[1]!==g.m)r=convertLunar2Solar(29,g.m,Y,0,7);return r}
 const pad=n=>String(n).padStart(2,'0');
 function events(M,Y){const ev=[];S.people.forEach(p=>{const b=dm(p.birth);
- if(b&&b[1]===M&&!p.death)ev.push({day:b[0],t:`🎂 Sinh nhật ${nmx(p)} (${Y-b[2]} tuổi)`});
- const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({day:r[0],t:`🕯️ Giỗ ${nmx(p)} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
+ if(b&&b[1]===M&&!p.death)ev.push({k:'sn',day:b[0],t:`🎂 Sinh nhật ${nmx(p)} (${Y-b[2]} tuổi)`});
+ const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({k:'gio',day:r[0],t:`🕯️ Giỗ ${nmx(p)} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
  return ev.sort((a,b)=>a.day-b.day)}
 const now=new Date();V.cm=now.getMonth()+1;V.cy=now.getFullYear();
-function vCal(){const ev=events(V.cm,V.cy),td=now.getMonth()+1===V.cm&&now.getFullYear()===V.cy?now.getDate():0,L=convertSolar2Lunar(now.getDate(),now.getMonth()+1,now.getFullYear(),7);
- const msg=`📅 Gia phả – Tháng ${V.cm}/${V.cy}\n`+(ev.length?ev.map(e=>`${pad(e.day)}/${pad(V.cm)}: ${e.t}`).join('\n'):'Không có sự kiện.');
- return `<div class="card"><h2>Sinh nhật và ngày giỗ trong tháng</h2><div class="mu">Hôm nay: ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} = ${L[0]}/${L[1]} âm lịch</div><div class="mu">${myP()?`Xưng hô theo vai vế của ${esc(myP().name)} (đời ${gen(myP().id)})`:'Đăng nhập để hiện cách xưng hô theo vai vế (cụ, ông, bác, chú, cô…).'}</div>
+function vCal(){const ev=events(V.cm,V.cy),G=ev.filter(e=>e.k==='gio'),B=ev.filter(e=>e.k==='sn'),td=now.getMonth()+1===V.cm&&now.getFullYear()===V.cy?now.getDate():0,L=convertSolar2Lunar(now.getDate(),now.getMonth()+1,now.getFullYear(),7);
+ const ln=e=>`${pad(e.day)}/${pad(V.cm)}: ${e.t}`,sec=(t,a)=>a.length?`<h3>${t} (${a.length})</h3>`+a.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--ln);${e.day===td?'font-weight:700;color:var(--ac)':''}"><b>${pad(e.day)}/${pad(V.cm)}</b> ${esc(e.t)}</div>`).join(''):'';
+ const parts=[];if(G.length)parts.push('🕯️ LỊCH GIỖ\n'+G.map(ln).join('\n'));if(B.length)parts.push('🎂 SINH NHẬT\n'+B.map(ln).join('\n'));
+ const msg=`📅 Gia phả – Tháng ${V.cm}/${V.cy}\n`+parts.join('\n___\n');
+ return `<div class="card"><h2>Giỗ và sinh nhật trong tháng</h2><div class="mu">Hôm nay: ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} = ${L[0]}/${L[1]} âm lịch</div><div class="mu">${myP()?`Xưng hô theo vai vế của ${esc(myP().name)} (đời ${gen(myP().id)})`:'Đăng nhập để hiện cách xưng hô theo vai vế (cụ, ông, bác, chú, cô…).'}</div>
  <div class="row"><div><label>Tháng</label><select onchange="V.cm=+this.value;render()">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option ${m===V.cm?'selected':''}>${m}</option>`).join('')}</select></div><div><label>Năm</label><input type="number" value="${V.cy}" onchange="V.cy=+this.value||V.cy;render()"></div></div></div>
- <div class="card">${ev.length?ev.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--ln);${e.day===td?'font-weight:700;color:var(--ac)':''}"><b>${pad(e.day)}/${pad(V.cm)}</b> ${esc(e.t)}</div>`).join(''):'<span class="mu">Không có sự kiện trong tháng này.</span>'}</div>
- <div class="card"><h3 style="margin-top:0">Nội dung gửi nhóm Zalo</h3><textarea id="zm" rows="8" readonly>${esc(msg)}</textarea><button class="b g" onclick="$('#zm').select()">Chọn tất cả để sao chép</button><p class="mu">Muốn bot Zalo tự nhắc hằng ngày: xem README (bản triển khai Vercel).</p></div>`}
+ <div class="card">${ev.length?sec('🕯️ Lịch giỗ',G)+sec('🎂 Sinh nhật',B):'<span class="mu">Không có sự kiện trong tháng này.</span>'}</div>
+ ${ev.length?`<div class="card"><h3 style="margin-top:0">Thông báo tháng gửi nhóm Zalo</h3><textarea id="zm" rows="10" readonly>${esc(msg)}</textarea><button class="b g" onclick="$('#zm').select()">Chọn tất cả để sao chép</button><p class="mu">Bot Zalo tự gửi: đầu tháng (mùng 1), nhắc giỗ vào thứ 2 của tuần trước tuần có giỗ, nhắc sinh nhật vào thứ 2 đầu tuần. Xem README (bản triển khai Vercel).</p></div>`:'<div class="card mu">Tháng này không có sự kiện nên không có thông báo để gửi.</div>'}`}
 function gioHint(v){const d=dm(v),x=$('#gh');if(!x)return;if(!d){x.textContent=v?'Nhập đủ dd/mm/yyyy để quy ra ngày giỗ.':'';return}const l=convertSolar2Lunar(d[0],d[1],d[2],7);x.textContent=`→ Ngày giỗ: ${l[0]}/${l[1]}${l[3]?' (nhuận)':''} âm lịch`}
 let LNc=null;
 const bkey=p=>{const d=dm(p.birth);if(d)return d[2]*10000+d[1]*100+d[0];const y=/\d{4}/.exec(p.birth||'');return y?+y[0]*10000:99999999};

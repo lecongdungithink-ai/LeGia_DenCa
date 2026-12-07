@@ -6,7 +6,11 @@
 4. **Bot Zalo**: tạo bot tại bot.zaloplatforms.com, lấy token. Zalo không có API liệt kê `chat_id`: hãy đặt webhook, thêm bot vào nhóm, nhắn một câu và đọc `chat.id` trong dữ liệu webhook.
 5. **Biến môi trường trên Vercel**: `SUPABASE_URL`, `SUPABASE_KEY` (anon key), `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID`, `CRON_SECRET` (chuỗi ngẫu nhiên dài).
 
-`vercel.json` đặt lịch: 8h sáng (giờ VN) hằng ngày nhắc sinh nhật/giỗ hôm nay và ngày mai; 8h sáng mùng 1 gửi tổng hợp cả tháng.
+`vercel.json` đặt lịch gửi nhóm Zalo (luôn lúc 8h sáng giờ VN). Mỗi tin chia hai phần: **Giỗ trước, sinh nhật sau**, ngăn cách bằng dòng `___`; phần nào không có sự kiện thì bỏ, không có gì thì không gửi:
+- **Mùng 1 hằng tháng**: thông báo giỗ và sinh nhật cả tháng.
+- **Thứ 2 hằng tuần**: nhắc lại **giỗ của tuần sau** (tức nhắc vào thứ 2 của tuần trước tuần có giỗ) và **sinh nhật của tuần này**.
+
+Thử không gửi: mở `/api/nhac?scope=month&dry=1` hoặc `/api/nhac?scope=week&force=1&dry=1` kèm header `Authorization: Bearer <CRON_SECRET>` để xem nội dung.
 
 **Lưu ý bảo mật**: theo `supabase.sql`, ai cũng xem được dữ liệu, và mọi tài khoản đăng nhập đều sửa được toàn bộ. Muốn chặt hơn, đổi `using (true)` của chính sách `select` thành `to authenticated`, và thêm cột vai trò (admin) vào `profiles` để chỉ admin được ghi.
 

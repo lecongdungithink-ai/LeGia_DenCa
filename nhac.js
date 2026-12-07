@@ -21,14 +21,31 @@ function convertLunar2Solar(ld,lm,ly,leap,tz){tz=tz||7;let a,b;if(lm<11){a=m11(l
  return jd2d(nmd(k+off,tz)+ld-1)}
 
 const dm=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((s||'').trim());return m?[+m[1],+m[2],+m[3]]:null};
-function onDay(people,d,m,y){const L=convertSolar2Lunar(d,m,y,7),out=[];
- people.forEach(p=>{const b=dm(p.birth);if(b&&!p.death&&b[0]===d&&b[1]===m)out.push(`🎂 Sinh nhật ${p.name} (${y-b[2]} tuổi)`);
-  const x=dm(p.death);if(x&&y>x[2]){const l=convertSolar2Lunar(x[0],x[1],x[2],7);if(!L[3]&&l[0]===L[0]&&l[1]===L[1])out.push(`🕯️ Giỗ ${p.name} (${l[0]}/${l[1]} ÂL, lần thứ ${L[2]-l[2]})`)}});return out}
+const p2=n=>String(n).padStart(2,'0'),fmt=dt=>p2(dt.getUTCDate())+'/'+p2(dt.getUTCMonth()+1),DAY=864e5;
+const ld=dt=>convertSolar2Lunar(dt.getUTCDate(),dt.getUTCMonth()+1,dt.getUTCFullYear(),7);
+function onDay(people,dt){const d=dt.getUTCDate(),m=dt.getUTCMonth()+1,y=dt.getUTCFullYear(),L=ld(dt),last=ld(new Date(dt.getTime()+DAY))[0]===1,g=[],s=[];
+ people.forEach(p=>{const b=dm(p.birth);if(b&&!p.death&&b[0]===d&&b[1]===m)s.push(`Sinh nhật ${p.name} (${y-b[2]} tuổi)`);
+  const x=dm(p.death);if(x&&y>x[2]&&!L[3]){const l=convertSolar2Lunar(x[0],x[1],x[2],7);
+   if(l[1]===L[1]&&(l[0]===L[0]||(l[0]===30&&L[0]===29&&last)))g.push(`Giỗ ${p.name} (${l[0]}/${l[1]} ÂL, lần thứ ${L[2]-l[2]})`)}});return{g,s}}
+function scan(people,from,days){const G=[],S=[];for(let i=0;i<days;i++){const dt=new Date(from.getTime()+i*DAY),r=onDay(people,dt);r.g.forEach(t=>G.push(fmt(dt)+': '+t));r.s.forEach(t=>S.push(fmt(dt)+': '+t))}return{G,S}}
+// Giỗ trước, sinh nhật sau, ngăn cách bằng ___ ; phần nào không có thì bỏ
+const join=(a,b)=>[a,b].filter(Boolean).join('\n___\n');
 module.exports=async(req,res)=>{
  const E=process.env;if(req.headers.authorization!=='Bearer '+E.CRON_SECRET)return res.status(401).end();
  const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});
- const people=(await r.json()).map(x=>x.data),vn=new Date(Date.now()+7*36e5),y=vn.getUTCFullYear(),m=vn.getUTCMonth()+1,d=vn.getUTCDate(),p2=n=>String(n).padStart(2,'0'),lines=[];
- if(req.query.scope==='month'){for(let i=1;i<=new Date(y,m,0).getDate();i++)onDay(people,i,m,y).forEach(t=>lines.push(`${p2(i)}/${p2(m)}: ${t}`));if(lines.length)lines.unshift(`📅 Gia phả – Tháng ${m}/${y}`)}
- else{const t=new Date(Date.UTC(y,m-1,d+1));onDay(people,d,m,y).forEach(s=>lines.push('Hôm nay: '+s));onDay(people,t.getUTCDate(),t.getUTCMonth()+1,t.getUTCFullYear()).forEach(s=>lines.push('Ngày mai: '+s))}
- if(lines.length)await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:E.ZALO_CHAT_ID,text:lines.join('\n')})});
- res.json({sent:lines.length})}
+ const rows=await r.json();if(!Array.isArray(rows))return res.status(500).json(rows);
+ const people=rows.map(x=>x.data),vn=new Date(Date.now()+7*36e5),T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1;
+ let text='';
+ if(req.query.scope==='month'){
+  const a=scan(people,new Date(Date.UTC(y,m-1,1)),new Date(Date.UTC(y,m,0)).getUTCDate());
+  const body=join(a.G.length?'🕯️ LỊCH GIỖ\n'+a.G.join('\n'):'',a.S.length?'🎂 SINH NHẬT\n'+a.S.join('\n'):'');
+  if(body)text=`📅 Gia phả – Tháng ${m}/${y}\n`+body}
+ else{
+  if(T.getUTCDay()!==1&&!req.query.force)return res.json({sent:0,note:'Chỉ gửi vào thứ 2 (thêm ?force=1 để thử)'});
+  const nx=new Date(T.getTime()+7*DAY),a=scan(people,nx,7),b=scan(people,T,7);   // giỗ: tuần sau · sinh nhật: tuần này
+  const body=join(a.G.length?`🕯️ LỊCH GIỖ tuần sau (${fmt(nx)}–${fmt(new Date(nx.getTime()+6*DAY))})\n`+a.G.join('\n'):'',
+                  b.S.length?`🎂 SINH NHẬT tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.S.join('\n'):'');
+  if(body)text='📅 Nhắc lịch gia phả\n'+body}
+ if(req.query.dry)return res.json({text});
+ if(text)await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:E.ZALO_CHAT_ID,text})});
+ res.json({sent:text?1:0})}
