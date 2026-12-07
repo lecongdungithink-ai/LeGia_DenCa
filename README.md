@@ -9,3 +9,8 @@
 `vercel.json` đặt lịch: 8h sáng (giờ VN) hằng ngày nhắc sinh nhật/giỗ hôm nay và ngày mai; 8h sáng mùng 1 gửi tổng hợp cả tháng.
 
 **Lưu ý bảo mật**: theo `supabase.sql`, ai cũng xem được dữ liệu, và mọi tài khoản đăng nhập đều sửa được toàn bộ. Muốn chặt hơn, đổi `using (true)` của chính sách `select` thành `to authenticated`, và thêm cột vai trò (admin) vào `profiles` để chỉ admin được ghi.
+
+## Phân quyền (chạy `phan-quyen.sql`)
+- **Thành viên**: thêm/sửa/xóa người thuộc "nhà" của mình = chính mình + con cháu + vợ/chồng của họ. Không được sửa người đời 1.
+- **Admin**: sửa toàn bộ, kể cả đời 1, và dùng được mục Sao lưu/Nhập. Cấp Admin bằng câu lệnh `update profiles ...` ở cuối file `phan-quyen.sql`.
+- Quyền được kiểm tra ở cả giao diện lẫn cơ sở dữ liệu (RLS), nên không thể vượt quyền bằng cách gọi API trực tiếp.
