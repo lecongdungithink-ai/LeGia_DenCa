@@ -31,7 +31,17 @@ function scan(people,from,days){const G=[],S=[];for(let i=0;i<days;i++){const dt
 // Giỗ trước, sinh nhật sau, ngăn cách bằng ___ ; phần nào không có thì bỏ
 const join=(a,b)=>[a,b].filter(Boolean).join('\n___\n');
 module.exports=async(req,res)=>{
- const E=process.env;if(req.headers.authorization!=='Bearer '+E.CRON_SECRET)return res.status(401).end();
+ const E=process.env,sec=E.CRON_SECRET;
+ // Cron của Vercel gửi header Authorization; khi thử bằng trình duyệt có thể thêm ?s=<CRON_SECRET>
+ if(!sec||!(req.headers.authorization==='Bearer '+sec||req.query.s===sec)){
+  let loi='Sai khóa s trên địa chỉ (không gõ dấu < > và khoảng trắng).';
+  if(!sec)loi='Bản triển khai này chưa có biến CRON_SECRET. Hãy kiểm tra Environment Variables (có tích Production) rồi Redeploy.';
+  else if(req.query.s&&sec.trim()===req.query.s)loi='CRON_SECRET trên Vercel có khoảng trắng hoặc dòng mới thừa ở đầu/cuối. Hãy nhập lại cho sạch rồi Redeploy.';
+  return res.status(401).json({loi});
+ }
+ // ZALO_CHAT_ID có thể là nhiều mã, cách nhau bằng dấu phẩy (gửi lần lượt từng nơi)
+ const send=async(t,to)=>{const out={};for(const id of String(to||E.ZALO_CHAT_ID||'').split(',').map(s=>s.trim()).filter(Boolean)){const z=await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:id,text:t})});out[id]=await z.json().catch(()=>({status:z.status}))}return out};
+ if(req.query.test)return res.json({test:true,chat_id_dang_dung:String(req.query.to||E.ZALO_CHAT_ID||'')||null,co_token:!!E.ZALO_BOT_TOKEN,zalo:await send('✅ Bot Gia phả đã kết nối thành công. Từ nay bot sẽ nhắc giỗ và sinh nhật vào nhóm này.',req.query.to)});   // ?to=<mã> để thử một mã chat khác
  const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});
  const rows=await r.json();if(!Array.isArray(rows))return res.status(500).json(rows);
  const people=rows.map(x=>x.data),vn=new Date(Date.now()+7*36e5),T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1;
@@ -47,5 +57,5 @@ module.exports=async(req,res)=>{
                   b.S.length?`🎂 SINH NHẬT tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.S.join('\n'):'');
   if(body)text='📅 Nhắc lịch gia phả\n'+body}
  if(req.query.dry)return res.json({text});
- if(text)await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:E.ZALO_CHAT_ID,text})});
- res.json({sent:text?1:0})}
+ const zalo=text?await send(text):null;
+ res.json({sent:text?1:0,zalo})}
