@@ -23,10 +23,17 @@ function convertLunar2Solar(ld,lm,ly,leap,tz){tz=tz||7;let a,b;if(lm<11){a=m11(l
 const dm=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((s||'').trim());return m?[+m[1],+m[2],+m[3]]:null};
 const p2=n=>String(n).padStart(2,'0'),fmt=dt=>p2(dt.getUTCDate())+'/'+p2(dt.getUTCMonth()+1),DAY=864e5;
 const ld=dt=>convertSolar2Lunar(dt.getUTCDate(),dt.getUTCMonth()+1,dt.getUTCFullYear(),7);
-function onDay(people,dt){const d=dt.getUTCDate(),m=dt.getUTCMonth()+1,y=dt.getUTCFullYear(),L=ld(dt),last=ld(new Date(dt.getTime()+DAY))[0]===1,g=[],s=[];
+let CUR=0;   // năm hiện tại (giờ VN), đặt trong handler
+// Đời (thế hệ) của một người: giống cách tính trên trang web
+function mkGen(people){const M={};people.forEach(p=>M[p.id]=p);
+ const g=(id,seen)=>{const p=M[id];seen=seen||{};if(!p||seen[id])return 1;seen[id]=1;
+  const ps=[p.father,p.mother].filter(Boolean);if(ps.length)return 1+Math.max(...ps.map(x=>g(x,seen)));
+  const sp=(p.spouses||[]).map(x=>M[x]).filter(x=>x&&(x.father||x.mother));return sp.length?g(sp[0].id,seen):1};return g}
+function onDay(people,dt){const G=mkGen(people),d=dt.getUTCDate(),m=dt.getUTCMonth()+1,y=dt.getUTCFullYear(),L=ld(dt),last=ld(new Date(dt.getTime()+DAY))[0]===1,g=[],s=[];
  people.forEach(p=>{const b=dm(p.birth);if(b&&!p.death&&b[0]===d&&b[1]===m)s.push(`Sinh nhật ${p.name} (${y-b[2]} tuổi)`);
   const x=dm(p.death);if(x&&y>x[2]&&!L[3]){const l=convertSolar2Lunar(x[0],x[1],x[2],7);
-   if(l[1]===L[1]&&(l[0]===L[0]||(l[0]===30&&L[0]===29&&last)))g.push(`Giỗ ${p.name} (${l[0]}/${l[1]} ÂL, lần thứ ${L[2]-l[2]})`)}});return{g,s}}
+   if(l[1]===L[1]&&(l[0]===L[0]||(l[0]===30&&L[0]===29&&last))){const by=+((/\d{4}/.exec(p.birth||'')||[])[0]||0);   // (năm hiện tại − năm sinh) > 70 thì gọi là Cụ
+    g.push(`Giỗ ${by&&CUR-by>70?`Cụ ${p.sex==='M'?'ông':'bà'} ${p.name} (đời thứ ${G(p.id)}, `:p.name+' ('}${l[0]}/${l[1]} ÂL, lần thứ ${L[2]-l[2]})`)}}});return{g,s}}
 function scan(people,from,days){const G=[],S=[];for(let i=0;i<days;i++){const dt=new Date(from.getTime()+i*DAY),r=onDay(people,dt);r.g.forEach(t=>G.push(fmt(dt)+': '+t));r.s.forEach(t=>S.push(fmt(dt)+': '+t))}return{G,S}}
 // Giỗ trước, sinh nhật sau, ngăn cách bằng ___ ; phần nào không có thì bỏ
 const join=(a,b)=>[a,b].filter(Boolean).join('\n___\n');
@@ -45,6 +52,7 @@ module.exports=async(req,res)=>{
  const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});
  const rows=await r.json();if(!Array.isArray(rows))return res.status(500).json(rows);
  const people=rows.map(x=>x.data),vn=new Date(Date.now()+7*36e5),T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1;
+ CUR=vn.getUTCFullYear();
  let text='';
  if(req.query.scope==='month'){
   const a=scan(people,new Date(Date.UTC(y,m-1,1)),new Date(Date.UTC(y,m,0)).getUTCDate());
