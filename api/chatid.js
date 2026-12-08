@@ -2,7 +2,13 @@
 // Gọi: https://<domain>/api/chatid?s=<CRON_SECRET>   (nhắn bot một tin ngay trước khi gọi)
 module.exports=async(req,res)=>{
  const E=process.env;
- if(!E.CRON_SECRET||req.query.s!==E.CRON_SECRET)return res.status(401).end();
+ const sec=E.CRON_SECRET;
+ if(!sec||req.query.s!==sec){
+  let loi='Sai khóa s trên địa chỉ.';
+  if(!sec)loi='Bản triển khai này chưa có biến CRON_SECRET. Hãy kiểm tra Environment Variables (có tích Production) rồi Redeploy.';
+  else if(sec.trim()===req.query.s)loi='CRON_SECRET trên Vercel có khoảng trắng hoặc dòng mới thừa ở đầu/cuối. Hãy nhập lại cho sạch rồi Redeploy.';
+  return res.status(401).json({loi});
+ }
  const r=await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/getUpdates`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({timeout:3})});
  const j=await r.json().catch(()=>({error:'Không đọc được phản hồi từ Zalo',status:r.status}));
  const found=[],seen={};
