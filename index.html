@@ -182,7 +182,7 @@ function gioSolar(p,Y){const g=gio(p);if(!g)return null;let r=convertLunar2Solar
 const pad=n=>String(n).padStart(2,'0');
 function events(M,Y){const ev=[];S.people.forEach(p=>{const b=dm(p.birth);
  if(b&&b[1]===M&&!p.death)ev.push({k:'sn',day:b[0],t:`🎂 Sinh nhật ${nmx(p)} (${Y-b[2]} tuổi)`});
- const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({k:'gio',day:r[0],t:`🕯️ Giỗ ${nmx(p)} (${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
+ const g=gio(p);if(g)[Y-1,Y].forEach(ly=>{const r=ly>g.y&&gioSolar(p,ly);if(r&&r[1]===M&&r[2]===Y)ev.push({k:'gio',day:r[0],t:`🕯️ Giỗ ${gn(p,Y)[0]} (${gn(p,Y)[1]}${g.d}/${g.m} ÂL, lần thứ ${ly-g.y})`})})});
  return ev.sort((a,b)=>a.day-b.day)}
 const now=new Date();V.cm=now.getMonth()+1;V.cy=now.getFullYear();
 function vCal(){const ev=events(V.cm,V.cy),G=ev.filter(e=>e.k==='gio'),B=ev.filter(e=>e.k==='sn'),td=now.getMonth()+1===V.cm&&now.getFullYear()===V.cy?now.getDate():0,L=convertSolar2Lunar(now.getDate(),now.getMonth()+1,now.getFullYear(),7);
@@ -278,6 +278,8 @@ function kin(x,m){
  if(d===-4)return dau?(M?'Chít rể':'Chít dâu'):'Chít';
  return 'Hậu duệ'}
 const nmx=p=>{const m=myP();if(!m)return p.name;if(p.id===m.id)return p.name+' (bạn)';const t=kin(p,m);return t?t+' '+p.name:p.name};
+// Giỗ người mất nếu (năm hiện tại − năm sinh) > 70: gọi là Cụ ông/Cụ bà + tên + (đời thứ N)
+const gn=(p,Y)=>{const b=yr(p.birth);return b&&now.getFullYear()-b>70?['Cụ '+(p.sex==='M'?'ông':'bà')+' '+p.name,'đời thứ '+gen(p.id)+', ']:[nmx(p),'']};
 function earliest(){return [...S.people].filter(p=>bkey(p)<99999999).sort((x,y)=>bkey(x)-bkey(y))[0]||S.people[0]}
 function vTree(){
  if(V.meSeen!==S.me){V.meSeen=S.me;V.root='';V.open={}}
