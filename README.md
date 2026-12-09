@@ -18,3 +18,11 @@ Thử không gửi: mở `/api/nhac?scope=month&dry=1` hoặc `/api/nhac?scope=w
 - **Thành viên**: thêm/sửa/xóa trong gia đình nhỏ của mình = chính mình + vợ/chồng + con. Không được sửa người đời 1.
 - **Admin**: sửa toàn bộ, kể cả đời 1, và dùng được mục Sao lưu/Nhập. Cấp Admin bằng câu lệnh `update profiles ...` ở cuối file `phan-quyen.sql`.
 - Quyền được kiểm tra ở cả giao diện lẫn cơ sở dữ liệu (RLS), nên không thể vượt quyền bằng cách gọi API trực tiếp.
+
+## Bot trả lời khi được hỏi (webhook)
+Người trong nhóm @ tên bot và hỏi, ví dụ "tháng này có sự kiện gì", "tháng sau có sự kiện gì", "tháng 5 có sự kiện gì". Bot liệt kê giỗ (trước), sinh nhật (sau), ngăn cách bằng `___`. Tháng không có sự kiện thì bot chỉ nêu tháng dương lịch gần nhất có sự kiện, không nêu tên sự kiện.
+
+1. Thêm file: `lib/gp.js` (thư mục `lib` nằm ở gốc repo, cùng cấp với `api`), `api/zalo.js`, `api/setwebhook.js`, và thay `api/nhac.js` (bản mới dùng `lib/gp.js`, thiếu file này thì nhắc tự động sẽ lỗi). Xóa `api/chatid.js` (không dùng cùng lúc với webhook).
+2. Vercel → Environment Variables: thêm `ZALO_WEBHOOK_SECRET` = chuỗi chữ và số dài 8–256 ký tự do bạn tự đặt. Redeploy.
+3. Đăng ký webhook: mở `https://<domain>/api/setwebhook?s=<CRON_SECRET>&action=set`. Xem trạng thái: `&action=info`. Gỡ: `&action=delete`. (Hoặc đặt trong trang quản lý bot Zalo: Webhook URL `https://<domain>/api/zalo`, Secret Token trùng `ZALO_WEBHOOK_SECRET`, bật sự kiện `message.text.received`.)
+4. Bot chỉ trả lời trong các nhóm/cuộc trò chuyện có mã nằm trong `ZALO_CHAT_ID`; nơi khác bị bỏ qua để không lộ dữ liệu gia đình.
