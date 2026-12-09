@@ -26,3 +26,10 @@ Người trong nhóm @ tên bot và hỏi, ví dụ "tháng này có sự kiện
 2. Vercel → Environment Variables: thêm `ZALO_WEBHOOK_SECRET` = chuỗi chữ và số dài 8–256 ký tự do bạn tự đặt. Redeploy.
 3. Đăng ký webhook: mở `https://<domain>/api/setwebhook?s=<CRON_SECRET>&action=set`. Xem trạng thái: `&action=info`. Gỡ: `&action=delete`. (Hoặc đặt trong trang quản lý bot Zalo: Webhook URL `https://<domain>/api/zalo`, Secret Token trùng `ZALO_WEBHOOK_SECRET`, bật sự kiện `message.text.received`.)
 4. Bot chỉ trả lời trong các nhóm/cuộc trò chuyện có mã nằm trong `ZALO_CHAT_ID`; nơi khác bị bỏ qua để không lộ dữ liệu gia đình.
+
+### Xưng hô theo người hỏi
+Bot gọi các thành viên theo vai vế của người hỏi (Cụ, Bố, Mẹ, Bác, Chú, Cô, Dì, Anh, Chị, Em, Con, Cháu…), giống tab "Nhắc lịch" trên trang web.
+1. Supabase → SQL Editor → chạy `zalo-lien-ket.sql`.
+2. Vercel → thêm biến `SUPABASE_SERVICE_KEY` = khóa **secret** của Supabase (Project Settings → API Keys, dạng `sb_secret_...`). Chỉ đặt ở Vercel, TUYỆT ĐỐI không đưa vào `index.html`. Rồi Redeploy.
+3. Mỗi người nhắn bot một lần: `tôi là <họ tên đầy đủ>` (trùng tên thì thêm `sinh <năm>`). Bỏ liên kết: `hủy liên kết`.
+4. Thử không gửi tin: `/api/zalo?s=<khóa>&q=thang%20nay%20co%20su%20kien%20gi&as=Nguyễn%20Văn%20Minh`
