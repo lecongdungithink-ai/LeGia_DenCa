@@ -317,7 +317,7 @@ function vFam(){
  return `<div class="card">${famBox(p)}<h2>Gia đình nhỏ của ${esc(p.name)}</h2><div class="mu">Đời thứ ${gen(p.id)} · ${esc(yrs(p))}</div><div class="mu"><b>${isAdmin()?'Quyền: Admin (sửa toàn bộ, kể cả đời 1)':'Quyền: Thành viên'}</b>${isAdmin()?'':` · được thêm/sửa gia đình nhỏ của bạn (bản thân, vợ/chồng, con: ${(inHouse(p.id),HC.size)} người; không gồm đời 1)`}</div>
  <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Thành viên gia đình nhỏ · ${par.length} cha mẹ · ${sps(p.id).length} vợ/chồng · ${kids(p.id).length} con · ${sibs(p.id).length} anh chị em</summary><h3>Cha mẹ</h3>${chips(par)}<h3>Vợ/Chồng</h3>${chips(sps(p.id))}<h3>Con</h3>${chips(kids(p.id))}<h3>Anh chị em</h3>${chips(sibs(p.id))}</details>
  <button class="b" onclick="addKid('${p.id}')">+ Thêm con</button><button class="b g" onclick="go('${p.id}')">Xem quan hệ đầy đủ</button></div>
- <div class="card"><h2>Nhận nhắc sinh nhật và ngày giỗ qua Zalo</h2>${/^https:\/\//.test(ZALO_LINK)?`<p class="mu">Bấm nút bên dưới để mở bot Zalo của dòng họ, rồi bấm “Quan tâm” hoặc “Bắt đầu”.</p><a href="${esc(ZALO_LINK)}" target="_blank" rel="noopener" style="display:inline-block;background:var(--ac);color:#fff;padding:9px 14px;border-radius:8px;font-weight:600;text-decoration:none">Liên kết bot Zalo</a>`:'<p class="mu">Bot Zalo chưa được cấu hình. Quản trị viên sẽ cập nhật liên kết sau.</p>'}</div>${accountCard()}`}
+ <div class="card"><h2>Nhận nhắc sinh nhật và ngày giỗ qua Zalo</h2>${/^https:\/\//.test(ZALO_LINK)?`<p class="mu">Bot Zalo của dòng họ: <b>${esc(ZALO_NAME)}</b>. Bấm nút bên dưới để mở liên kết và làm theo hướng dẫn trên Zalo để nhận nhắc nhở.</p><a href="${esc(ZALO_LINK)}" target="_blank" rel="noopener" style="display:inline-block;background:var(--ac);color:#fff;padding:9px 14px;border-radius:8px;font-weight:600;text-decoration:none">Liên kết bot Zalo</a>`:(ZALO_NAME?`<p class="mu">Hãy tìm bot <b>${esc(ZALO_NAME)}</b> trên Zalo rồi bấm “Quan tâm” hoặc “Bắt đầu” để nhận nhắc nhở.</p>`:'<p class="mu">Bot Zalo chưa được cấu hình. Quản trị viên sẽ cập nhật liên kết sau.</p>')}</div>${accountCard()}`}
 function addKid(id){const p=P(id),s=sps(id)[0];newP(p.sex==='M'?{father:id,mother:s&&s.sex==='F'?s.id:''}:{mother:id,father:s&&s.sex==='M'?s.id:''})}
 async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(s)))}}
 async function reg(){if(SB)return sbReg();const n=$('#ru2').value.trim(),pw=$('#rpw').value,pid=$('#ru').value;
@@ -329,7 +329,8 @@ async function login(){if(SB)return sbLogin();const n=$('#u').value.trim(),h=awa
  S.me=n;V.err='';save();render()}
 function logout(){if(SB){SB.auth.signOut();UID=null;S.pid=null}S.me=null;V.tab='fam';save();render()}
 
-const ZALO_LINK='';
+const ZALO_LINK='https://bot.zaloplatforms.com/groups/invite/bot.AfeWPRNX';
+const ZALO_NAME='Lê Gia Đền Cả';
 const CFG={url:'https://zxtaqmtrrjqgfjrdltbk.supabase.co',key:'sb_publishable_5D1YulFH5PuOGv-hSAcQ-g_go0TnrFc'};let SB=null,UID=null;
 async function pull(){const{data,error}=await SB.from('people').select('id,data');if(error)throw error;S.people=data.map(r=>r.data);snap();try{const st=await SB.from('settings').select('key,value');if(!st.error){S.set={};st.data.forEach(r=>{S.set[r.key]=r.value})}}catch(e){}if(S.people[0]){V.sel=V.root=S.people[0].id}}
 let SQ=Promise.resolve(),SNAP={};
