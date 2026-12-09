@@ -125,7 +125,7 @@ function form(){const e=V.edit;
  return `<div class="card"><h2>${e.id?'Sửa thành viên':'Thêm thành viên'}</h2>
  <label>Họ và tên</label><input id="f_name" value="${esc(e.name)}">
  <div class="row"><div><label>Giới tính</label><select id="f_sex" onchange="sexChg()"><option value="M" ${e.sex==='M'?'selected':''}>Nam</option><option value="F" ${e.sex==='F'?'selected':''}>Nữ</option></select></div>
- <div><label>Ngày/năm sinh</label><input id="f_birth" placeholder="vd 15/03/1950 hoặc 1950" value="${esc(e.birth)}" oninput="parRefresh()"></div>
+ <div><label>Ngày/tháng/năm sinh</label><input id="f_birth" placeholder="vd 15/03/1950 hoặc 1950" value="${esc(e.birth)}" oninput="parRefresh()"></div>
  <div><label>Ngày mất dương lịch (nếu có)</label><input id="f_death" placeholder="dd/mm/yyyy" value="${esc(e.death)}" oninput="gioHint(this.value)"><div class="mu" id="gh"></div></div></div>
  <div class="row"><div><label>Cha</label><select id="f_father" onchange="parChg('f')">${opts(e.father,'M',yr(e.birth),1)}</select><div class="mu" style="font-size:12px">Chỉ hiện người hơn con 17–50 tuổi (sau khi nhập năm sinh của con).</div></div>
  <div><label>Mẹ</label><select id="f_mother" onchange="parChg('m')">${opts(e.mother,'F',yr(e.birth),1)}</select></div>
@@ -329,7 +329,7 @@ async function login(){if(SB)return sbLogin();const n=$('#u').value.trim(),h=awa
  S.me=n;V.err='';save();render()}
 function logout(){if(SB){SB.auth.signOut();UID=null;S.pid=null}S.me=null;V.tab='fam';save();render()}
 
-const ZALO_LINK='https://bot.zaloplatforms.com/groups/invite/bot.AfeWPRNX';
+const ZALO_LINK='https://bot.zaloplatforms.com/bots/1598300999454935417';
 const ZALO_NAME='Lê Gia Đền Cả';
 const CFG={url:'https://zxtaqmtrrjqgfjrdltbk.supabase.co',key:'sb_publishable_5D1YulFH5PuOGv-hSAcQ-g_go0TnrFc'};let SB=null,UID=null;
 async function pull(){const{data,error}=await SB.from('people').select('id,data');if(error)throw error;S.people=data.map(r=>r.data);snap();try{const st=await SB.from('settings').select('key,value');if(!st.error){S.set={};st.data.forEach(r=>{S.set[r.key]=r.value})}}catch(e){}if(S.people[0]){V.sel=V.root=S.people[0].id}}
