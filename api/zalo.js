@@ -1,10 +1,11 @@
-// Bot trả lời khi có người hỏi (webhook của Zalo Bot). Ví dụ: "@Bot tháng này có sự kiện gì"
-// Thử không gửi tin vào nhóm: /api/zalo?s=<CRON_SECRET>&q=thang%20nay%20co%20su%20kien%20gi&as=Nguyễn%20Văn%20Minh
+// Bot trả lời khi có người hỏi (webhook của Zalo Bot). Ví dụ: "@Bot tuần này có gì", "giỗ ông nội bao giờ"
+// AI (Gemini) chỉ HIỂU câu hỏi; ngày giỗ, sinh nhật, vai vế đều do mã tính từ dữ liệu của bạn (không để AI tự nghĩ ra).
+// Thử không gửi tin vào nhóm: /api/zalo?s=<CRON_SECRET>&q=tuan%20nay%20co%20gi&as=Nguyễn%20Văn%20Minh
 const gp=require('../lib/gp.js');
 const seen=new Map();   // chống xử lý trùng khi Zalo gửi lại cùng một tin
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-const HELP='Bạn có thể hỏi:\n• "tháng này có sự kiện gì"\n• "tháng sau có sự kiện gì"\n• "tháng 5 có sự kiện gì"\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
-const hd=E=>({apikey:E.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+E.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'});
+const HELP=E=>'Bạn có thể hỏi:\n• "tháng này có sự kiện gì", "tháng sau", "tháng 5"'+(E.GEMINI_API_KEY?'\n• "hôm nay có gì", "tuần này", "cuối tuần này", "7 ngày tới"\n• "giỗ ông nội bao giờ", "sinh nhật chú Dũng ngày nào"':'')+'\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
+const hd=E=>{const k=E.SUPABASE_SERVICE_KEY||'',h={apikey:k,'Content-Type':'application/json'};if(!k.startsWith('sb_'))h.Authorization='Bearer '+k;return h};
 async function getPeople(E){const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});const j=await r.json();return(Array.isArray(j)?j:[]).map(x=>x.data)}
 // Liên kết Zalo ↔ thành viên lưu trong bảng zalo_links (chỉ khóa service đọc/ghi được)
 async function getLink(E,zid){if(!E.SUPABASE_SERVICE_KEY||!zid)return null;try{const r=await fetch(`${E.SUPABASE_URL}/rest/v1/zalo_links?zalo_id=eq.${encodeURIComponent(zid)}&select=person_id`,{headers:hd(E)});const j=await r.json();return Array.isArray(j)&&j[0]?j[0].person_id:null}catch(e){return null}}
@@ -15,26 +16,114 @@ function tim(people,name,year){const s=norm(name).trim();return people.filter(p=
 // Lệnh liên kết: "tôi là <tên> [sinh <năm>]" · "hủy liên kết"
 function lenh(t){if(/(huy|bo|xoa)\s*lien ket/.test(t))return{huy:true};
  const m=/(?:lien ket|toi la|minh la)\s+(.+)$/.exec(t);if(!m)return null;let s=m[1].trim(),y=null;const k=/\s+sinh\s+(\d{4})$/.exec(s);if(k){y=k[1];s=s.slice(0,k.index).trim()}return s?{ten:s,nam:y}:null}
-// Soạn câu trả lời về sự kiện (asker = người hỏi, có thể null)
+
+// ---------- thời gian (giờ Việt Nam) ----------
+const p2=n=>String(n).padStart(2,'0'),DAY=864e5,THU=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
+function nowVN(){const v=new Date(Date.now()+7*36e5),y=v.getUTCFullYear(),m=v.getUTCMonth()+1,d=v.getUTCDate();return{y,m,d,t:Date.UTC(y,m-1,d)}}
+const fd=(t,yr)=>{const x=new Date(t);return p2(x.getUTCDate())+'/'+p2(x.getUTCMonth()+1)+(yr?'/'+x.getUTCFullYear():'')};
+
+// ---------- AI (Gemini) chỉ để hiểu câu hỏi ----------
+const PV=['hom_nay','ngay_mai','tuan_nay','tuan_sau','cuoi_tuan','thang_nay','thang_sau','thang','ngay_toi'],KI=['gio','sinh_nhat','ca_hai'];
+const chuan=o=>{o=o&&typeof o==='object'?o:{};const r={loai:['su_kien','nguoi'].includes(o.loai)?o.loai:'khac',kieu:KI.includes(o.kieu)?o.kieu:'ca_hai'};
+ if(r.loai==='su_kien'){r.pham_vi=PV.includes(o.pham_vi)?o.pham_vi:'thang_nay';
+  if(r.pham_vi==='thang'){const m=Math.floor(+o.thang);if(m>=1&&m<=12)r.thang=m;else r.pham_vi='thang_nay'}
+  if(r.pham_vi==='ngay_toi')r.so_ngay=Math.min(31,Math.max(1,Math.floor(+o.so_ngay||7)))}
+ if(r.loai==='nguoi'){r.ten=String(o.ten||'').slice(0,60);if(!r.ten.trim())r.loai='khac'}
+ return r};
+async function goiGemini(E,text){
+ const n=nowVN(),prompt=`Bạn là bộ phân tích câu hỏi cho bot gia phả dòng họ Việt Nam. Hôm nay là ${THU[new Date(n.t).getUTCDay()]}, ngày ${fd(n.t,1)} (giờ Việt Nam).
+Đọc câu hỏi của người dùng và CHỈ trả về MỘT đối tượng JSON hợp lệ, không thêm chữ nào khác. Các trường:
+- "loai": "su_kien" nếu hỏi có giỗ/sinh nhật/sự kiện nào trong một khoảng thời gian; "nguoi" nếu hỏi về ngày giỗ hoặc sinh nhật của MỘT người cụ thể (kể cả gọi theo vai vế như "ông nội", "mẹ", "chú Dũng"); "khac" cho mọi câu còn lại.
+- "pham_vi" (khi loai=su_kien): "hom_nay","ngay_mai","tuan_nay","tuan_sau","cuoi_tuan","thang_nay","thang_sau","thang" (kèm "thang": số 1-12) hoặc "ngay_toi" (kèm "so_ngay": 1-31, ví dụ "7 ngày tới"). Không nói rõ thời gian thì dùng "thang_nay".
+- "ten" (khi loai=nguoi): đúng cách người hỏi gọi người đó, bỏ các từ như "ngày", "bao giờ", "của".
+- "kieu": "gio" nếu chỉ hỏi giỗ, "sinh_nhat" nếu chỉ hỏi sinh nhật, "ca_hai" nếu hỏi chung hoặc hỏi cả hai.
+Bỏ qua phần gọi tên bot (ví dụ "@Lê Gia Đền Cả").
+Câu hỏi: ${JSON.stringify(String(text).slice(0,300))}`;
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5500);
+ try{
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${E.GEMINI_MODEL||'gemini-2.5-flash'}:generateContent`,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':E.GEMINI_API_KEY},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+  const j=await r.json();if(!r.ok)return{ok:false,loi:`HTTP ${r.status}: ${String((j.error&&j.error.message)||'').slice(0,200)}`};
+  const c=j.candidates&&j.candidates[0],t=c&&c.content&&c.content.parts&&c.content.parts[0]&&c.content.parts[0].text;
+  return{ok:true,y:chuan(JSON.parse(String(t).replace(/^\s*```(?:json)?|```\s*$/g,'').trim()))};
+ }catch(e){return{ok:false,loi:e.name==='AbortError'?'quá thời gian chờ':String(e.message).slice(0,200)}}finally{clearTimeout(to)}}
+
+// ---------- trả lời theo ý định ----------
+const ghep=(a,k)=>gp.join(k!=='sinh_nhat'&&a.G.length?'🕯️ LỊCH GIỖ\n'+a.G.join('\n'):'',k!=='gio'&&a.S.length?'🎂 SINH NHẬT\n'+a.S.join('\n'):'');
+const loaiTxt=k=>k==='gio'?'ngày giỗ':k==='sinh_nhat'?'sinh nhật':'sự kiện';
+function tiepTheo(people,from,cur,k){for(let i=0;i<400;i++){const dt=new Date(from+i*DAY),r=gp.onDay(people,dt,cur,null);if((k!=='sinh_nhat'&&r.g.length)||(k!=='gio'&&r.s.length))return fd(from+i*DAY,1)}return null}
+function traLoiKhoang(people,y,lab,n){
+ const cur=n.y,dm=(new Date(n.t).getUTCDay()+6)%7,k=y.kieu;let from=n.t,days=1,label,a,month=null;
+ switch(y.pham_vi){
+  case 'hom_nay':label='hôm nay ('+fd(n.t)+')';break;
+  case 'ngay_mai':from=n.t+DAY;label='ngày mai ('+fd(from)+')';break;
+  case 'tuan_nay':days=7-dm;label='tuần này (đến chủ nhật '+fd(n.t+(days-1)*DAY)+')';break;
+  case 'tuan_sau':from=n.t+(7-dm)*DAY;days=7;label='tuần sau ('+fd(from)+'–'+fd(from+6*DAY)+')';break;
+  case 'cuoi_tuan':if(dm>=5)days=7-dm;else{from=n.t+(5-dm)*DAY;days=2}label='cuối tuần ('+fd(from)+(days>1?'–'+fd(from+(days-1)*DAY):'')+')';break;
+  case 'ngay_toi':days=y.so_ngay;label=days+' ngày tới ('+fd(from)+'–'+fd(from+(days-1)*DAY)+')';break;
+  default:{let m=n.m,yy=n.y;if(y.pham_vi==='thang_sau'){m++;if(m>12){m=1;yy++}}else if(y.pham_vi==='thang'){m=y.thang;if(m<n.m)yy++}month={m,y:yy};label='tháng '+m+'/'+yy}}
+ a=month?gp.monthParts(people,month.y,month.m,cur,lab):gp.scan(people,new Date(from),days,cur,lab);
+ const body=ghep(a,k);if(body)return`📅 Gia phả – ${month?'Tháng '+month.m+'/'+month.y:label}\n`+body;
+ if(month){const nr=gp.nearest(people,month.y,month.m,cur,k);   // tháng không có: chỉ nêu tháng gần nhất, không nêu tên
+  return`Tháng ${month.m}/${month.y} không có ${loaiTxt(k)} nào.`+(nr?`\nTháng gần nhất có ${loaiTxt(k)} là tháng ${nr.m}/${nr.y}.`:'\nChưa có dữ liệu giỗ hoặc sinh nhật phù hợp trong gia phả.')}
+ const nx=tiepTheo(people,from+days*DAY,cur,k);
+ return`Không có ${loaiTxt(k)} nào trong ${label}.`+(nx?`\nLần gần nhất tiếp theo là ngày ${nx}.`:'')}
+// Từ chỉ vai vế (đã bỏ dấu) để tách "chú Dũng" thành vai vế "chu" + tên "dung"
+const REL=new Set('ong ba cu ky chu bac co di cau thim mo anh chi em bo cha me ma con chau chat vo chong duong noi ngoai dau re ho'.split(' '));
+function dapNguoi(p,kieu,lab,n,G){
+ const by=+((/\d{4}/.exec(p.birth||'')||[])[0]||0),ten=lab?lab(p):p.name,o=[];
+ const so=t=>{const d=Math.round((t-n.t)/DAY);return d===0?'hôm nay':d===1?'ngày mai':'còn '+d+' ngày'};
+ if(kieu!=='sinh_nhat'){
+  if(p.death){const x=gp.dm(p.death);
+   if(!x)o.push(`Chưa có ngày mất đầy đủ (dd/mm/yyyy) của ${p.name} nên chưa tính được ngày giỗ.`);
+   else{const l=gp.convertSolar2Lunar(x[0],x[1],x[2],7);let hit=null;
+    for(const yy of [n.y,n.y+1,n.y+2]){let r=gp.convertLunar2Solar(l[0],l[1],yy,0,7);if(r&&l[0]===30&&gp.convertSolar2Lunar(r[0],r[1],r[2],7)[1]!==l[1])r=gp.convertLunar2Solar(29,l[1],yy,0,7);
+     if(r){const t=Date.UTC(r[2],r[1]-1,r[0]);if(t>=n.t){hit={r,t,yy};break}}}
+    const nm=lab?(/^(Cụ|Kỵ|Tiên tổ)/.test(ten)?`${ten} (đời thứ ${G(p.id)})`:ten):(by&&n.y-by>70?`Cụ ${p.sex==='M'?'ông':'bà'} ${p.name} (đời thứ ${G(p.id)})`:ten);
+    if(hit)o.push(`🕯️ Giỗ ${nm} vào ngày ${p2(hit.r[0])}/${p2(hit.r[1])}/${hit.r[2]} dương lịch (${l[0]}/${l[1]} âm lịch), ${so(hit.t)}, lần thứ ${hit.yy-l[2]}.`)}}
+  else if(kieu==='gio')o.push(`${ten} còn sống nên không có ngày giỗ.`)}
+ if(kieu!=='gio'){
+  if(p.death){if(kieu==='sinh_nhat')o.push(`${ten} đã mất${p.birth?', sinh ngày '+p.birth:''}.`)}
+  else{const b=gp.dm(p.birth);if(!b)o.push(`Chưa có ngày sinh đầy đủ (dd/mm/yyyy) của ${p.name}.`);
+   else{let a=n.y,t=Date.UTC(a,b[1]-1,b[0]);if(t<n.t){a++;t=Date.UTC(a,b[1]-1,b[0])}o.push(`🎂 Sinh nhật ${ten} vào ngày ${p2(b[0])}/${p2(b[1])} (tròn ${a-b[2]} tuổi), ${so(t)}.`)}}}
+ return o.join('\n')||`Chưa có thông tin phù hợp về ${p.name}.`}
+function traLoiNguoi(people,y,asker,lab,n){
+ const toks=norm(y.ten).replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);let i=0;while(i<toks.length&&REL.has(toks[i]))i++;
+ const rel=toks.slice(0,i).join(' '),nm=toks.slice(i);
+ if(!nm.length&&!asker)return`Bạn nhắn "tôi là <họ tên đầy đủ>" trước để mình biết "${y.ten}" là ai nhé.`;
+ const K=asker?gp.mkKin(people):null;
+ let c=people.filter(p=>!nm.length||nm.every(t=>norm(p.name).split(/\s+/).includes(t)));
+ if(rel&&asker){const f=c.filter(p=>{const k=K(p,asker);return k&&norm(k).startsWith(rel)});if(f.length||!nm.length)c=f}
+ if(!c.length||(!nm.length&&!rel))return`Mình không tìm thấy "${y.ten}" trong gia phả.`;
+ if(c.length>1)return`Có ${c.length} người phù hợp:\n`+c.slice(0,6).map(p=>'• '+(lab?lab(p):p.name)+((/\d{4}/.exec(p.birth||'')||[])[0]?' ('+(/\d{4}/.exec(p.birth))[0]+')':'')).join('\n')+'\nBạn nói rõ họ tên hơn nhé.';
+ return dapNguoi(c[0],y.kieu,lab,n,gp.mkGen(people))}
+async function traLoiAI(E,people,text,asker){
+ const g=await goiGemini(E,text);if(!g.ok)return{loi:g.loi};
+ const y=g.y,n=nowVN(),lab=asker?gp.labeler(people,asker):null;
+ if(y.loai==='khac')return{out:HELP(E),y_dinh:y,help:true};
+ return{out:y.loai==='nguoi'?traLoiNguoi(people,y,asker,lab,n):traLoiKhoang(people,y,lab,n),y_dinh:y}}
+// Cách cũ (không dùng AI): chỉ hiểu tháng này / tháng sau / tháng N
 async function traLoi(E,people,text,asker){
- const t=norm(text).replace(/@\S+/g,' '),vn=new Date(Date.now()+7*36e5),cy=vn.getUTCFullYear(),cm=vn.getUTCMonth()+1;
- let y=cy,m=cm,hoi=true;const n=/thang\s*(\d{1,2})\b/.exec(t);
- if(n&&+n[1]>=1&&+n[1]<=12){m=+n[1];if(m<cm)y=cy+1}                       // "tháng 5": lần gần nhất sắp tới
+ const t=norm(text).replace(/@\S+/g,' '),n=nowVN(),cy=n.y,cm=n.m;
+ let y=cy,m=cm,hoi=true;const k=/thang\s*(\d{1,2})\b/.exec(t);
+ if(k&&+k[1]>=1&&+k[1]<=12){m=+k[1];if(m<cm)y=cy+1}
  else if(/thang\s*(sau|toi|ke tiep)/.test(t)){m=cm+1;if(m>12){m=1;y=cy+1}}
  else if(!/(thang nay|su kien|lich|gio|sinh nhat|nhac)/.test(t))hoi=false;
- if(!hoi)return{out:HELP,help:true};
- const lab=asker?gp.labeler(people,asker):null;
- let out=gp.monthText(people,y,m,cy,lab);
- if(!out){const nr=gp.nearest(people,y,m,cy);   // tháng không có sự kiện: chỉ nêu tháng gần nhất, không nêu tên
-  out=`Tháng ${m}/${y} không có sự kiện nào.`+(nr?`\nTháng gần nhất có sự kiện là tháng ${nr.m}/${nr.y}.`:'\nChưa có giỗ hoặc sinh nhật nào trong gia phả.')}
- return{out}}
-// Chẩn đoán kết nối bảng zalo_links (không lộ giá trị khóa)
+ if(!hoi)return{out:HELP(E),help:true};
+ return{out:traLoiKhoang(people,{pham_vi:'thang',thang:m,kieu:'ca_hai'},asker?gp.labeler(people,asker):null,{...n,m:cm,y:cy})}}
+// AI trước, lỗi/hết hạn mức thì quay về cách cũ
+async function traLoiChung(E,people,text,asker){
+ let ai=null;if(E.GEMINI_API_KEY){try{ai=await traLoiAI(E,people,text,asker)}catch(e){ai={loi:String(e.message).slice(0,200)}}}
+ if(ai&&ai.out)return{...ai,dung_ai:true};
+ const r=await traLoi(E,people,text,asker);return{...r,dung_ai:false,loi_ai:ai?ai.loi:'(chưa đặt GEMINI_API_KEY)'}}
+// Chẩn đoán kết nối (không lộ giá trị khóa)
 async function diag(E){const k=E.SUPABASE_SERVICE_KEY||'';let kieu='(chưa đặt biến SUPABASE_SERVICE_KEY)';
  if(k){if(k.startsWith('sb_secret_'))kieu='sb_secret (đúng loại)';else if(k.startsWith('sb_publishable_'))kieu='sb_publishable (SAI: đây là khóa công khai, cần khóa secret)';
   else if(k.startsWith('eyJ')){let role='?';try{role=JSON.parse(Buffer.from(k.split('.')[1],'base64').toString()).role}catch(e){}kieu='JWT, role='+role+(role==='service_role'?' (đúng loại)':' (SAI: cần service_role)')}else kieu='không nhận ra định dạng'}
- const o={khoa_service:kieu,co_khoang_trang_thua:k!==k.trim(),SUPABASE_URL:E.SUPABASE_URL||null};if(!k)return o;
+ const o={khoa_service:kieu,bat_dau_bang:k.slice(0,4),do_dai:k.length,co_khoang_trang_thua:k!==k.trim(),SUPABASE_URL:E.SUPABASE_URL||null};
+ if(E.GEMINI_API_KEY){const g=await goiGemini(E,'tháng này có sự kiện gì');o.gemini={mo_hinh:E.GEMINI_MODEL||'gemini-2.5-flash',...(g.ok?{ok:true,y_dinh:g.y}:g)}}else o.gemini='(chưa đặt GEMINI_API_KEY)';
+ if(!k)return o;
  const w=await setLink(E,'__chuan_doan__','x');o.ghi_thu=w.ok?'OK':w;
- const g=await getLink(E,'__chuan_doan__');o.doc_lai=g==='x'?'OK':g;await delLink(E,'__chuan_doan__');return o}
+ const g2=await getLink(E,'__chuan_doan__');o.doc_lai=g2==='x'?'OK':g2;await delLink(E,'__chuan_doan__');return o}
 module.exports=async(req,res)=>{
  const E=process.env;
  if(req.method!=='POST'&&req.query&&req.query.diag!==undefined){
@@ -44,8 +133,8 @@ module.exports=async(req,res)=>{
  if(req.method!=='POST'){
   if(req.query&&req.query.q!==undefined){   // chế độ thử: chỉ trả về câu trả lời, KHÔNG gửi tin vào Zalo
    if(!E.CRON_SECRET||req.query.s!==E.CRON_SECRET)return res.status(401).json({loi:'Sai khóa s.'});
-   const people=await getPeople(E),as=req.query.as?tim(people,String(req.query.as))[0]:null,r=await traLoi(E,people,String(req.query.q),as||null);
-   return res.json({cau_hoi:String(req.query.q),xung_ho_theo:as?as.name:null,tra_loi:r.out,da_gui:false});
+   const people=await getPeople(E),as=req.query.as?tim(people,String(req.query.as))[0]:null,r=await traLoiChung(E,people,String(req.query.q),as||null);
+   return res.json({cau_hoi:String(req.query.q),xung_ho_theo:as?as.name:null,dung_ai:r.dung_ai,y_dinh:r.y_dinh||null,loi_ai:r.loi_ai||null,tra_loi:r.out,da_gui:false});
   }
   return res.status(200).json({ok:true});
  }
@@ -66,8 +155,8 @@ module.exports=async(req,res)=>{
     else if(c.length>1)out=`Có ${c.length} người tên "${c[0].name}". Bạn thêm năm sinh, ví dụ: tôi là ${c[0].name} sinh ${(/\d{4}/.exec(c[0].birth||'')||['1980'])[0]}.`;
     else{const w=await setLink(E,zid,c[0].id);out=w.ok?`Đã ghi nhận bạn là ${c[0].name}. Từ nay mình sẽ xưng hô theo vai vế của bạn (nhắn "hủy liên kết" để bỏ).`:`Chưa lưu được liên kết (mã lỗi ${w.status}). Quản trị viên kiểm tra bảng zalo_links và SUPABASE_SERVICE_KEY (mở /api/zalo?diag=1).`}}
   }else{
-   const pid=await getLink(E,zid),asker=pid?people.find(p=>p.id===pid):null,r=await traLoi(E,people,text,asker);out=r.out;
-   if(!asker&&!r.help&&E.SUPABASE_SERVICE_KEY)out+='\n💡 Nhắn "tôi là <họ tên>" để bot xưng hô đúng vai vế với bạn.';
+   const pid=await getLink(E,zid),asker=pid?people.find(p=>p.id===pid):null,r=await traLoiChung(E,people,text,asker);out=r.out;
+   if(!asker&&!r.help&&E.SUPABASE_SERVICE_KEY&&!/^Bạn nhắn/.test(out))out+='\n💡 Nhắn "tôi là <họ tên>" để bot xưng hô đúng vai vế với bạn.';
   }
   await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat.id,text:out})});
  }catch(e){}
