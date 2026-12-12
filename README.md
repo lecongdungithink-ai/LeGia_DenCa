@@ -33,3 +33,11 @@ Bot gọi các thành viên theo vai vế của người hỏi (Cụ, Bố, Mẹ
 2. Vercel → thêm biến `SUPABASE_SERVICE_KEY` = khóa **secret** của Supabase (Project Settings → API Keys, dạng `sb_secret_...`). Chỉ đặt ở Vercel, TUYỆT ĐỐI không đưa vào `index.html`. Rồi Redeploy.
 3. Mỗi người nhắn bot một lần: `tôi là <họ tên đầy đủ>` (trùng tên thì thêm `sinh <năm>`). Bỏ liên kết: `hủy liên kết`.
 4. Thử không gửi tin: `/api/zalo?s=<khóa>&q=thang%20nay%20co%20su%20kien%20gi&as=Nguyễn%20Văn%20Minh`
+
+### Bot hiểu câu hỏi tự nhiên bằng AI (Gemini)
+AI chỉ **hiểu câu hỏi**; ngày giỗ, sinh nhật, vai vế đều do mã tính từ dữ liệu của bạn. Dữ liệu gia đình không gửi cho AI, chỉ gửi câu hỏi của người dùng.
+1. Lấy khóa miễn phí tại aistudio.google.com (Get API key).
+2. Vercel → thêm biến `GEMINI_API_KEY` = khóa đó. (Tùy chọn: `GEMINI_MODEL`, mặc định `gemini-2.5-flash`; muốn nhanh hơn dùng `gemini-2.5-flash-lite`.) Redeploy.
+3. Kiểm tra: `/api/zalo?s=<khóa>&diag=1` → mục `gemini` phải có `"ok": true`.
+4. Thử không gửi tin: `/api/zalo?s=<khóa>&q=cuoi%20tuan%20nay%20co%20gi&as=Nguyễn%20Văn%20Minh`
+Hỏi được: hôm nay / ngày mai / tuần này / tuần sau / cuối tuần / N ngày tới / tháng N; "giỗ ông nội bao giờ", "sinh nhật chú Dũng". Gemini lỗi hoặc hết hạn mức thì bot tự quay về cách cũ (tháng này / tháng sau / tháng N).
