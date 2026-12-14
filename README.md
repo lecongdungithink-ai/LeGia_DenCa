@@ -49,3 +49,6 @@ Tin gửi cả nhóm (đầu tháng, thứ 2) và câu trả lời cho người 
 Hỏi được: "Nguyễn Văn Hùng là ai", "chú Dũng là ai", "tôi là ai", "mẹ tôi sinh năm nào", "Hạnh bao nhiêu tuổi", "chú Dũng mất ngày nào", "bố của Hạnh là ai", "con của ông Hùng", "anh chị em của Hạnh", "tôi gọi Hạnh là gì", "sinh nhật mẹ ngày nào". Không có `GEMINI_API_KEY` thì bot vẫn hiểu các dạng "X là ai", "sinh nhật X", "giỗ X". Dùng vai vế ("mẹ", "chú Dũng", "ông nội") cần người hỏi đã nhắn "tôi là <họ tên>".
 
 Đặt `ZALO_BOT_NGUOI` = `off` để tạm tắt cách xưng hô như đời n-1 (tin chung và người chưa liên kết chỉ ghi tên, người từ 70 tuổi trở lên ghi "Cụ").
+
+### Chat riêng với bot
+Bot chỉ trả lời chat riêng của người **đã liên kết** (nhắn "tôi là <họ tên>" trong nhóm gia đình trước). Người lạ nhắn riêng sẽ chỉ nhận một câu hướng dẫn và không xem được dữ liệu. Muốn cho một chat riêng cụ thể dùng ngay không cần liên kết, thêm mã chat đó vào `ZALO_CHAT_ID`.
