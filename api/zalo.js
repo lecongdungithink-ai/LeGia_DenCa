@@ -4,7 +4,7 @@
 const gp=require('../lib/gp.js');
 const seen=new Map();   // chống xử lý trùng khi Zalo gửi lại cùng một tin
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-const HELP=E=>'Bạn có thể hỏi:\n• "tháng này có sự kiện gì", "tháng sau", "tháng 5"'+(E.GEMINI_API_KEY?'\n• "hôm nay có gì", "tuần này", "cuối tuần này", "7 ngày tới"\n• "giỗ ông nội bao giờ", "sinh nhật chú Dũng ngày nào"':'')+'\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
+const HELP=E=>'Bạn có thể hỏi:\n• "tháng này có sự kiện gì", "tháng sau", "tháng 5"\n• "Nguyễn Văn Hùng là ai", "sinh nhật mẹ"'+(E.GEMINI_API_KEY?'\n• "hôm nay có gì", "tuần này", "cuối tuần này", "7 ngày tới"\n• "giỗ ông nội bao giờ", "chú Dũng bao nhiêu tuổi", "bố của Hạnh là ai", "tôi gọi Hạnh là gì"':'')+'\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
 const hd=E=>{const k=E.SUPABASE_SERVICE_KEY||'',h={apikey:k,'Content-Type':'application/json'};if(!k.startsWith('sb_'))h.Authorization='Bearer '+k;return h};
 async function getPeople(E){const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});const j=await r.json();return(Array.isArray(j)?j:[]).map(x=>x.data)}
 // Liên kết Zalo ↔ thành viên lưu trong bảng zalo_links (chỉ khóa service đọc/ghi được)
@@ -15,7 +15,7 @@ async function delLink(E,zid){const r=await fetch(`${E.SUPABASE_URL}/rest/v1/zal
 function tim(people,name,year){const s=norm(name).trim();return people.filter(p=>norm(p.name)===s&&(!year||(/\d{4}/.exec(p.birth||'')||[])[0]==year))}
 // Lệnh liên kết: "tôi là <tên> [sinh <năm>]" · "hủy liên kết"
 function lenh(t){if(/(huy|bo|xoa)\s*lien ket/.test(t))return{huy:true};
- const m=/(?:lien ket|toi la|minh la)\s+(.+)$/.exec(t);if(!m)return null;let s=m[1].trim(),y=null;const k=/\s+sinh\s+(\d{4})$/.exec(s);if(k){y=k[1];s=s.slice(0,k.index).trim()}return s?{ten:s,nam:y}:null}
+ const m=/(?:lien ket|toi la|minh la)\s+(.+)$/.exec(t);if(!m)return null;let s=m[1].trim(),y=null;const k=/\s+sinh\s+(\d{4})$/.exec(s);if(k){y=k[1];s=s.slice(0,k.index).trim()}return s&&!/^ai(\s|$)/.test(s)?{ten:s,nam:y}:null}
 
 // ---------- thời gian (giờ Việt Nam) ----------
 const p2=n=>String(n).padStart(2,'0'),DAY=864e5,THU=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
@@ -23,19 +23,21 @@ function nowVN(){const v=new Date(Date.now()+7*36e5),y=v.getUTCFullYear(),m=v.ge
 const fd=(t,yr)=>{const x=new Date(t);return p2(x.getUTCDate())+'/'+p2(x.getUTCMonth()+1)+(yr?'/'+x.getUTCFullYear():'')};
 
 // ---------- AI (Gemini) chỉ để hiểu câu hỏi ----------
+const HOI=['la_ai','ngay_sinh','ngay_mat','tuoi','cha_me','vo_chong','con','anh_chi_em','xung_ho'];
 const PV=['hom_nay','ngay_mai','tuan_nay','tuan_sau','cuoi_tuan','thang_nay','thang_sau','thang','ngay_toi'],KI=['gio','sinh_nhat','ca_hai'];
-const chuan=o=>{o=o&&typeof o==='object'?o:{};const r={loai:['su_kien','nguoi'].includes(o.loai)?o.loai:'khac',kieu:KI.includes(o.kieu)?o.kieu:'ca_hai'};
+const chuan=o=>{o=o&&typeof o==='object'?o:{};const r={loai:['su_kien','nguoi','thong_tin'].includes(o.loai)?o.loai:'khac',kieu:KI.includes(o.kieu)?o.kieu:'ca_hai'};
  if(r.loai==='su_kien'){r.pham_vi=PV.includes(o.pham_vi)?o.pham_vi:'thang_nay';
   if(r.pham_vi==='thang'){const m=Math.floor(+o.thang);if(m>=1&&m<=12)r.thang=m;else r.pham_vi='thang_nay'}
   if(r.pham_vi==='ngay_toi')r.so_ngay=Math.min(31,Math.max(1,Math.floor(+o.so_ngay||7)))}
- if(r.loai==='nguoi'){r.ten=String(o.ten||'').slice(0,60);if(!r.ten.trim())r.loai='khac'}
+ if(r.loai==='nguoi'||r.loai==='thong_tin'){r.ten=String(o.ten||'').slice(0,60);if(!r.ten.trim())r.loai='khac';if(r.loai==='thong_tin')r.hoi=HOI.includes(o.hoi)?o.hoi:'la_ai'}
  return r};
 async function goiGemini(E,text){
  const n=nowVN(),prompt=`Bạn là bộ phân tích câu hỏi cho bot gia phả dòng họ Việt Nam. Hôm nay là ${THU[new Date(n.t).getUTCDay()]}, ngày ${fd(n.t,1)} (giờ Việt Nam).
 Đọc câu hỏi của người dùng và CHỈ trả về MỘT đối tượng JSON hợp lệ, không thêm chữ nào khác. Các trường:
-- "loai": "su_kien" nếu hỏi có giỗ/sinh nhật/sự kiện nào trong một khoảng thời gian; "nguoi" nếu hỏi về ngày giỗ hoặc sinh nhật của MỘT người cụ thể (kể cả gọi theo vai vế như "ông nội", "mẹ", "chú Dũng"); "khac" cho mọi câu còn lại.
+- "loai": "su_kien" nếu hỏi có giỗ/sinh nhật/sự kiện nào trong một khoảng thời gian; "nguoi" nếu hỏi NGÀY SINH NHẬT hoặc NGÀY GIỖ sắp tới của MỘT người cụ thể (kể cả gọi theo vai vế như "ông nội", "mẹ", "chú Dũng"); "thong_tin" nếu hỏi thông tin về một người (là ai, sinh năm nào, bao nhiêu tuổi, mất ngày nào, cha mẹ, vợ chồng, con, anh chị em, mình gọi người đó là gì); "khac" cho mọi câu còn lại.
+- "hoi" (khi loai=thong_tin): "la_ai","ngay_sinh","ngay_mat","tuoi","cha_me","vo_chong","con","anh_chi_em" hoặc "xung_ho" (người hỏi muốn biết mình gọi người đó là gì / họ là gì của mình).
 - "pham_vi" (khi loai=su_kien): "hom_nay","ngay_mai","tuan_nay","tuan_sau","cuoi_tuan","thang_nay","thang_sau","thang" (kèm "thang": số 1-12) hoặc "ngay_toi" (kèm "so_ngay": 1-31, ví dụ "7 ngày tới"). Không nói rõ thời gian thì dùng "thang_nay".
-- "ten" (khi loai=nguoi): đúng cách người hỏi gọi người đó, bỏ các từ như "ngày", "bao giờ", "của".
+- "ten" (khi loai=nguoi hoặc thong_tin): đúng cách người hỏi gọi người đó, bỏ các từ như "ngày", "bao giờ", "của". Nếu người hỏi nói về chính họ thì ten là "tôi".
 - "kieu": "gio" nếu chỉ hỏi giỗ, "sinh_nhat" nếu chỉ hỏi sinh nhật, "ca_hai" nếu hỏi chung hoặc hỏi cả hai.
 Bỏ qua phần gọi tên bot (ví dụ "@Lê Gia Đền Cả").
 Câu hỏi: ${JSON.stringify(String(text).slice(0,300))}`;
@@ -48,6 +50,7 @@ Câu hỏi: ${JSON.stringify(String(text).slice(0,300))}`;
  }catch(e){return{ok:false,loi:e.name==='AbortError'?'quá thời gian chờ':String(e.message).slice(0,200)}}finally{clearTimeout(to)}}
 
 // ---------- trả lời theo ý định ----------
+const botLab=(E,people)=>{const b=gp.botLabeler(people,E.ZALO_BOT_NGUOI);return b?b.lab:null};
 const ghep=(a,k)=>gp.join(k!=='sinh_nhat'&&a.G.length?'🕯️ LỊCH GIỖ\n'+a.G.join('\n'):'',k!=='gio'&&a.S.length?'🎂 SINH NHẬT\n'+a.S.join('\n'):'');
 const loaiTxt=k=>k==='gio'?'ngày giỗ':k==='sinh_nhat'?'sinh nhật':'sự kiện';
 function tiepTheo(people,from,cur,k){for(let i=0;i<400;i++){const dt=new Date(from+i*DAY),r=gp.onDay(people,dt,cur,null);if((k!=='sinh_nhat'&&r.g.length)||(k!=='gio'&&r.s.length))return fd(from+i*DAY,1)}return null}
@@ -84,32 +87,67 @@ function dapNguoi(p,kieu,lab,n,G){
  if(kieu!=='gio'){
   if(p.death){if(kieu==='sinh_nhat')o.push(`${ten} đã mất${p.birth?', sinh ngày '+p.birth:''}.`)}
   else{const b=gp.dm(p.birth);if(!b)o.push(`Chưa có ngày sinh đầy đủ (dd/mm/yyyy) của ${p.name}.`);
-   else{let a=n.y,t=Date.UTC(a,b[1]-1,b[0]);if(t<n.t){a++;t=Date.UTC(a,b[1]-1,b[0])}o.push(`🎂 Sinh nhật ${ten} vào ngày ${p2(b[0])}/${p2(b[1])} (tròn ${a-b[2]} tuổi), ${so(t)}.`)}}}
+   else{let a=n.y,t=Date.UTC(a,b[1]-1,b[0]);if(t<n.t){a++;t=Date.UTC(a,b[1]-1,b[0])}o.push(`🎂 Sinh nhật ${ten} vào ngày ${p2(b[0])}/${p2(b[1])} (tròn ${a-b[2]} tuổi, sinh ${b[0]}/${b[1]}/${b[2]}), ${so(t)}.`)}}}
  return o.join('\n')||`Chưa có thông tin phù hợp về ${p.name}.`}
-function traLoiNguoi(people,y,asker,lab,n){
- const toks=norm(y.ten).replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);let i=0;while(i<toks.length&&REL.has(toks[i]))i++;
- const rel=toks.slice(0,i).join(' '),nm=toks.slice(i);
- if(!nm.length&&!asker)return`Bạn nhắn "tôi là <họ tên đầy đủ>" trước để mình biết "${y.ten}" là ai nhé.`;
- const K=asker?gp.mkKin(people):null;
+const SELF=new Set(['toi','minh','tui','ban than']);
+// Tìm người theo tên và/hoặc vai vế ("chú Dũng", "mẹ", "ông nội"). Trả về {p} hoặc {tb: thông báo}
+function giai(people,ten,asker,lab,K){
+ const toks=norm(ten).replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+ if(SELF.has(toks.join(' ')))return asker?{p:asker}:{tb:'Bạn nhắn "tôi là <họ tên đầy đủ>" trước để mình biết bạn là ai nhé.'};
+ let i=0;while(i<toks.length&&REL.has(toks[i]))i++;const rel=toks.slice(0,i).join(' '),nm=toks.slice(i);
+ if(!nm.length&&!asker)return{tb:'Bạn nhắn "tôi là <họ tên đầy đủ>" trước để mình biết người bạn hỏi là ai nhé.'};
  let c=people.filter(p=>!nm.length||nm.every(t=>norm(p.name).split(/\s+/).includes(t)));
  if(rel&&asker){const f=c.filter(p=>{const k=K(p,asker);return k&&norm(k).startsWith(rel)});if(f.length||!nm.length)c=f}
- if(!c.length||(!nm.length&&!rel))return`Mình không tìm thấy "${y.ten}" trong gia phả.`;
- if(c.length>1)return`Có ${c.length} người phù hợp:\n`+c.slice(0,6).map(p=>'• '+(lab?lab(p):p.name)+((/\d{4}/.exec(p.birth||'')||[])[0]?' ('+(/\d{4}/.exec(p.birth))[0]+')':'')).join('\n')+'\nBạn nói rõ họ tên hơn nhé.';
- return dapNguoi(c[0],y.kieu,lab,n,gp.mkGen(people))}
+ if(!c.length||(!nm.length&&!rel))return{tb:`Mình không tìm thấy "${ten}" trong gia phả.`};
+ if(c.length>1)return{tb:`Có ${c.length} người phù hợp:\n`+c.slice(0,6).map(p=>'• '+(lab?lab(p):p.name)+((/\d{4}/.exec(p.birth||'')||[])[0]?' ('+(/\d{4}/.exec(p.birth))[0]+')':'')).join('\n')+'\nBạn nói rõ họ tên hơn nhé.'};
+ return{p:c[0]}}
+function traLoiNguoi(people,y,asker,lab,n){
+ const K=asker?gp.mkKin(people):null,r=giai(people,y.ten,asker,lab,K);if(!r.p)return r.tb;
+ return dapNguoi(r.p,y.kieu,lab,n,gp.mkGen(people))}
+// Thông tin về một người: là ai, ngày sinh, tuổi, ngày mất, cha mẹ, vợ chồng, con, anh chị em, xưng hô
+const nhom=(a,lab)=>a.length?a.slice(0,6).map(x=>lab?lab(x):x.name).join(', ')+(a.length>6?' … (+'+(a.length-6)+')':''):'chưa có thông tin';
+function tuoiTxt(p,n){const b=gp.dm(p.birth),by=+((/\d{4}/.exec(p.birth||'')||[])[0]||0),d=gp.dm(p.death),dy=+((/\d{4}/.exec(p.death||'')||[])[0]||0);
+ if(!by)return null;if(p.death||dy)return dy?`${dy-by} tuổi (tính theo năm)`:null;
+ return b?`${n.y-b[2]-((n.m<b[1]||(n.m===b[1]&&n.d<b[0]))?1:0)} tuổi`:`khoảng ${n.y-by} tuổi (tính theo năm sinh)`}
+function thongTin(people,p,hoi,asker,lab,n){
+ const K=gp.mkKin(people),G=gp.mkGen(people),by=id=>people.find(x=>x.id===id),L=x=>lab?lab(x):x.name,ten=L(p),mat=!!p.death;
+ const cm=[by(p.father),by(p.mother)].filter(Boolean),vc=K.sps(p.id),con=K.kids(p.id),ae=[...new Set([...(p.father?K.kids(p.father):[]),...(p.mother?K.kids(p.mother):[])])].filter(x=>x.id!==p.id);
+ const ns=p.birth?`sinh ${p.birth}`:'chưa có ngày sinh',tt=tuoiTxt(p,n);
+ switch(hoi){
+  case 'ngay_sinh':return p.birth?`${ten} sinh ${/^\d{4}$/.test(p.birth)?'năm ':'ngày '}${p.birth}${tt&&!mat?` (${tt})`:''}.`:`Chưa có ngày sinh của ${p.name} trong gia phả.`;
+  case 'tuoi':return tt?(mat?`${ten} đã mất, hưởng thọ ${tt}.`:`${ten} hiện ${tt}.`):`Chưa đủ thông tin để tính tuổi của ${p.name}.`;
+  case 'ngay_mat':{if(!mat)return`${ten} còn sống.`;const x=gp.dm(p.death);if(!x)return`${ten} đã mất${/\d{4}/.test(p.death)?' năm '+p.death:''}.`;const l=gp.convertSolar2Lunar(x[0],x[1],x[2],7);return`${ten} mất ngày ${p.death} (giỗ ${l[0]}/${l[1]} âm lịch).`}
+  case 'cha_me':return cm.length?`Cha mẹ của ${p.name}: ${nhom(cm,lab)}.`:`Chưa có thông tin cha mẹ của ${p.name}.`;
+  case 'vo_chong':return vc.length?`Vợ/chồng của ${p.name}: ${nhom(vc,lab)}.`:`Chưa có thông tin vợ/chồng của ${p.name}.`;
+  case 'con':return con.length?`Con của ${p.name} (${con.length}): ${nhom(con,lab)}.`:`Chưa có thông tin con của ${p.name}.`;
+  case 'anh_chi_em':return ae.length?`Anh chị em của ${p.name}: ${nhom(ae,lab)}.`:`Chưa có thông tin anh chị em của ${p.name}.`;
+  case 'xung_ho':if(!asker)return'Bạn nhắn "tôi là <họ tên đầy đủ>" trước để mình biết bạn gọi người đó thế nào nhé.';if(p.id===asker.id)return'Đó chính là bạn.';{const k=K(p,asker);return k?`Bạn gọi ${p.name} là ${k}${K.rk(p)?` (${K.rk(p)})`:''}.`:`Chưa xác định được vai vế của ${p.name} đối với bạn.`}}
+ // "là ai": hồ sơ tóm tắt
+ const o=[`👤 ${ten}`];
+ if(asker){if(p.id===asker.id)o.push('Đây chính là bạn.');else{const k=K(p,asker);if(k)o.push(`Là ${k} của bạn.`)}}
+ o.push(`Đời thứ ${G(p.id)}${K.rk(p)?' · '+K.rk(p):''}${mat?' · Đã mất':''}`);
+ if(cm.length)o.push('Cha mẹ: '+nhom(cm,lab));if(vc.length)o.push('Vợ/chồng: '+nhom(vc,lab));if(con.length)o.push(`Con (${con.length}): `+nhom(con,lab));if(ae.length)o.push('Anh chị em: '+nhom(ae,lab));
+ o.push(mat?`Sinh: ${p.birth||'?'} · Mất: ${p.death}${tt?' · hưởng thọ '+tt:''}`:`Sinh: ${p.birth||'chưa rõ'}${tt?' · '+tt:''}`);
+ return o.join('\n')}
+function traLoiThongTin(people,y,asker,lab,n){const K=asker?gp.mkKin(people):null,r=giai(people,y.ten,asker,lab,K);return r.p?thongTin(people,r.p,y.hoi,asker,lab,n):r.tb}
 async function traLoiAI(E,people,text,asker){
  const g=await goiGemini(E,text);if(!g.ok)return{loi:g.loi};
- const y=g.y,n=nowVN(),lab=asker?gp.labeler(people,asker):null;
+ const y=g.y,n=nowVN(),lab=asker?gp.labeler(people,asker):botLab(E,people);
  if(y.loai==='khac')return{out:HELP(E),y_dinh:y,help:true};
- return{out:y.loai==='nguoi'?traLoiNguoi(people,y,asker,lab,n):traLoiKhoang(people,y,lab,n),y_dinh:y}}
+ return{out:y.loai==='thong_tin'?traLoiThongTin(people,y,asker,lab,n):y.loai==='nguoi'?traLoiNguoi(people,y,asker,lab,n):traLoiKhoang(people,y,lab,n),y_dinh:y}}
 // Cách cũ (không dùng AI): chỉ hiểu tháng này / tháng sau / tháng N
 async function traLoi(E,people,text,asker){
  const t=norm(text).replace(/@\S+/g,' '),n=nowVN(),cy=n.y,cm=n.m;
+ const bn=norm(E.ZALO_BOT_TEN||'Lê Gia Đền Cả'),u=norm(text).split('@'+bn).join(' ').split(bn).join(' ').replace(/@\S+/g,' ').replace(/\s+/g,' ').trim();
+ const lai=/^(.+?)\s+la ai\b/.exec(u),sg=!/thang|tuan|hom nay|ngay mai/.test(u)&&/^(sinh nhat|gio)\s+(.+?)(\s+(ngay nao|bao gio|khi nao))?$/.exec(u),lab0=asker?gp.labeler(people,asker):botLab(E,people);
+ if(lai)return{out:traLoiThongTin(people,{ten:lai[1],hoi:'la_ai'},asker,lab0,n)};
+ if(sg)return{out:traLoiNguoi(people,{ten:sg[2],kieu:sg[1]==='gio'?'gio':'sinh_nhat'},asker,lab0,n)};
  let y=cy,m=cm,hoi=true;const k=/thang\s*(\d{1,2})\b/.exec(t);
  if(k&&+k[1]>=1&&+k[1]<=12){m=+k[1];if(m<cm)y=cy+1}
  else if(/thang\s*(sau|toi|ke tiep)/.test(t)){m=cm+1;if(m>12){m=1;y=cy+1}}
  else if(!/(thang nay|su kien|lich|gio|sinh nhat|nhac)/.test(t))hoi=false;
  if(!hoi)return{out:HELP(E),help:true};
- return{out:traLoiKhoang(people,{pham_vi:'thang',thang:m,kieu:'ca_hai'},asker?gp.labeler(people,asker):null,{...n,m:cm,y:cy})}}
+ return{out:traLoiKhoang(people,{pham_vi:'thang',thang:m,kieu:'ca_hai'},asker?gp.labeler(people,asker):botLab(E,people),{...n,m:cm,y:cy})}}
 // AI trước, lỗi/hết hạn mức thì quay về cách cũ
 async function traLoiChung(E,people,text,asker){
  let ai=null;if(E.GEMINI_API_KEY){try{ai=await traLoiAI(E,people,text,asker)}catch(e){ai={loi:String(e.message).slice(0,200)}}}
@@ -134,7 +172,7 @@ module.exports=async(req,res)=>{
   if(req.query&&req.query.q!==undefined){   // chế độ thử: chỉ trả về câu trả lời, KHÔNG gửi tin vào Zalo
    if(!E.CRON_SECRET||req.query.s!==E.CRON_SECRET)return res.status(401).json({loi:'Sai khóa s.'});
    const people=await getPeople(E),as=req.query.as?tim(people,String(req.query.as))[0]:null,r=await traLoiChung(E,people,String(req.query.q),as||null);
-   return res.json({cau_hoi:String(req.query.q),xung_ho_theo:as?as.name:null,dung_ai:r.dung_ai,y_dinh:r.y_dinh||null,loi_ai:r.loi_ai||null,tra_loi:r.out,da_gui:false});
+   return res.json({cau_hoi:String(req.query.q),xung_ho_theo:as?as.name:null,bot_xung_nhu:(b=>b?b.rep.name:null)(gp.botLabeler(people,E.ZALO_BOT_NGUOI)),dung_ai:r.dung_ai,y_dinh:r.y_dinh||null,loi_ai:r.loi_ai||null,tra_loi:r.out,da_gui:false});
   }
   return res.status(200).json({ok:true});
  }
