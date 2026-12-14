@@ -4,6 +4,7 @@
 const gp=require('../lib/gp.js');
 const seen=new Map();   // chống xử lý trùng khi Zalo gửi lại cùng một tin
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const gui=(E,chat,text)=>fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text})});
 const HELP=E=>'Bạn có thể hỏi:\n• "tháng này có sự kiện gì", "tháng sau", "tháng 5"\n• "Nguyễn Văn Hùng là ai", "sinh nhật mẹ"'+(E.GEMINI_API_KEY?'\n• "hôm nay có gì", "tuần này", "cuối tuần này", "7 ngày tới"\n• "giỗ ông nội bao giờ", "chú Dũng bao nhiêu tuổi", "bố của Hạnh là ai", "tôi gọi Hạnh là gì"':'')+'\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
 const hd=E=>{const k=E.SUPABASE_SERVICE_KEY||'',h={apikey:k,'Content-Type':'application/json'};if(!k.startsWith('sb_'))h.Authorization='Bearer '+k;return h};
 async function getPeople(E){const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});const j=await r.json();return(Array.isArray(j)?j:[]).map(x=>x.data)}
@@ -182,8 +183,16 @@ module.exports=async(req,res)=>{
   if((ev.event_name&&ev.event_name!=='message.text.received')||!chat.id||!text)return res.json({ok:true});
   const key=(ev.event_name||'')+'|'+msg.message_id;
   if(msg.message_id){if(seen.has(key))return res.json({ok:true});seen.set(key,1);if(seen.size>200)seen.delete(seen.keys().next().value)}
-  // Chỉ trả lời trong các nhóm/cuộc trò chuyện đã cấu hình ở ZALO_CHAT_ID (tránh lộ dữ liệu gia đình cho người lạ)
-  if(!String(E.ZALO_CHAT_ID||'').split(',').map(s=>s.trim()).filter(Boolean).includes(String(chat.id)))return res.json({ok:true});
+  // Nhóm/cuộc trò chuyện nằm trong ZALO_CHAT_ID: luôn trả lời. Nhóm khác: bỏ qua.
+  // Chat riêng với bot: chỉ trả lời người ĐÃ liên kết (việc liên kết làm trong nhóm gia đình, nên người lạ không tự nhận là ai được)
+  const inList=String(E.ZALO_CHAT_ID||'').split(',').map(s=>s.trim()).filter(Boolean).includes(String(chat.id));
+  const isGroup=/GROUP/.test(String(chat.chat_type||chat.type||'').toUpperCase())||/^zgr/i.test(String(chat.id));
+  let linked=null;
+  if(!inList){
+   if(isGroup)return res.json({ok:true});
+   linked=await getLink(E,zid);
+   if(!linked){if(E.SUPABASE_SERVICE_KEY)await gui(E,chat.id,'Mình chỉ trả lời các thành viên đã liên kết. Bạn vào nhóm gia đình và nhắn: "tôi là <họ tên đầy đủ>" trước, sau đó có thể nhắn riêng cho mình nhé.');return res.json({ok:true})}
+  }
   const people=await getPeople(E),t=norm(text).replace(/@\S+/g,' '),cmd=lenh(t);let out;
   if(cmd){
    if(!E.SUPABASE_SERVICE_KEY||!zid)out='Chưa bật tính năng ghi nhớ người hỏi (thiếu biến SUPABASE_SERVICE_KEY trên máy chủ).';
@@ -193,10 +202,10 @@ module.exports=async(req,res)=>{
     else if(c.length>1)out=`Có ${c.length} người tên "${c[0].name}". Bạn thêm năm sinh, ví dụ: tôi là ${c[0].name} sinh ${(/\d{4}/.exec(c[0].birth||'')||['1980'])[0]}.`;
     else{const w=await setLink(E,zid,c[0].id);out=w.ok?`Đã ghi nhận bạn là ${c[0].name}. Từ nay mình sẽ xưng hô theo vai vế của bạn (nhắn "hủy liên kết" để bỏ).`:`Chưa lưu được liên kết (mã lỗi ${w.status}). Quản trị viên kiểm tra bảng zalo_links và SUPABASE_SERVICE_KEY (mở /api/zalo?diag=1).`}}
   }else{
-   const pid=await getLink(E,zid),asker=pid?people.find(p=>p.id===pid):null,r=await traLoiChung(E,people,text,asker);out=r.out;
+   const pid=linked||await getLink(E,zid),asker=pid?people.find(p=>p.id===pid):null,r=await traLoiChung(E,people,text,asker);out=r.out;
    if(!asker&&!r.help&&E.SUPABASE_SERVICE_KEY&&!/^Bạn nhắn/.test(out))out+='\n💡 Nhắn "tôi là <họ tên>" để bot xưng hô đúng vai vế với bạn.';
   }
-  await fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat.id,text:out})});
+  await gui(E,chat.id,out);
  }catch(e){}
  res.json({ok:true});   // luôn trả 200 để Zalo không gửi lại liên tục
 };
