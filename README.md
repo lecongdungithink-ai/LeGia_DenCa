@@ -41,3 +41,11 @@ AI chỉ **hiểu câu hỏi**; ngày giỗ, sinh nhật, vai vế đều do mã
 3. Kiểm tra: `/api/zalo?s=<khóa>&diag=1` → mục `gemini` phải có `"ok": true`.
 4. Thử không gửi tin: `/api/zalo?s=<khóa>&q=cuoi%20tuan%20nay%20co%20gi&as=Nguyễn%20Văn%20Minh`
 Hỏi được: hôm nay / ngày mai / tuần này / tuần sau / cuối tuần / N ngày tới / tháng N; "giỗ ông nội bao giờ", "sinh nhật chú Dũng". Gemini lỗi hoặc hết hạn mức thì bot tự quay về cách cũ (tháng này / tháng sau / tháng N).
+
+### Bot xưng hô như thành viên đời n-1
+Tin gửi cả nhóm (đầu tháng, thứ 2) và câu trả lời cho người chưa liên kết gọi các thành viên theo vai vế của một người đại diện thuộc **đời n-1** (n = số đời hiện có): người lớn nhất theo vai vế (trưởng) của đời đó. Muốn chọn người khác làm đại diện, thêm biến `ZALO_BOT_NGUOI` = họ tên đầy đủ của người đó rồi Redeploy. Người đã liên kết vẫn được gọi theo vai vế của chính họ.
+
+### Hỏi thông tin về từng người
+Hỏi được: "Nguyễn Văn Hùng là ai", "chú Dũng là ai", "tôi là ai", "mẹ tôi sinh năm nào", "Hạnh bao nhiêu tuổi", "chú Dũng mất ngày nào", "bố của Hạnh là ai", "con của ông Hùng", "anh chị em của Hạnh", "tôi gọi Hạnh là gì", "sinh nhật mẹ ngày nào". Không có `GEMINI_API_KEY` thì bot vẫn hiểu các dạng "X là ai", "sinh nhật X", "giỗ X". Dùng vai vế ("mẹ", "chú Dũng", "ông nội") cần người hỏi đã nhắn "tôi là <họ tên>".
+
+Đặt `ZALO_BOT_NGUOI` = `off` để tạm tắt cách xưng hô như đời n-1 (tin chung và người chưa liên kết chỉ ghi tên, người từ 70 tuổi trở lên ghi "Cụ").
