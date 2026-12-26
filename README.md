@@ -57,3 +57,8 @@ Bot chỉ trả lời chat riêng của người **đã liên kết** (nhắn "t
 - Thêm bot vào nhóm, @ bot và nhắn `mã nhóm` để bot trả về mã của nhóm đó.
 - Muốn nhóm chỉ để hỏi đáp (không nhận tin nhắc tự động): thêm mã vào biến `ZALO_CHAT_HOI` (nhiều nhóm cách nhau dấu phẩy). Muốn nhóm vừa hỏi đáp vừa nhận nhắc lịch: thêm vào `ZALO_CHAT_ID`. Rồi Redeploy.
 - Người đã nhắn "tôi là …" ở nhóm 1 không cần liên kết lại (liên kết gắn với tài khoản Zalo, không gắn với nhóm). Mọi thành viên trong nhóm được thêm đều hỏi được dữ liệu gia phả, nên chỉ thêm nhóm bạn tin tưởng.
+
+### Khi bot không trả lời ở một nhóm
+1. Nhắn `mã nhóm` trong nhóm đó. Bot trả "Mã của chat này: …" nghĩa là nhóm đã được phép; trả "Mã của nhóm này: … Quản trị viên thêm mã này…" nghĩa là mã chưa có (hoặc sai) trong `ZALO_CHAT_ID`/`ZALO_CHAT_HOI`, hoặc chưa Redeploy; không trả lời gì thì bot không nhận được tin của nhóm.
+2. `/api/zalo?s=<khóa>&diag=1&chat=<mã nhóm>`: xem danh sách mã bot đang hiểu (`chat_cho_phep`) và nhóm đó có được phép không (`chat_nay_duoc_phep`).
+3. Vercel → Logs: mỗi tin Zalo gửi tới đều ghi một dòng `zalo-webhook` (mã nhóm, loại chat); lỗi ghi `zalo-loi`.
