@@ -52,3 +52,8 @@ Hỏi được: "Nguyễn Văn Hùng là ai", "chú Dũng là ai", "tôi là ai"
 
 ### Chat riêng với bot
 Bot chỉ trả lời chat riêng của người **đã liên kết** (nhắn "tôi là <họ tên>" trong nhóm gia đình trước). Người lạ nhắn riêng sẽ chỉ nhận một câu hướng dẫn và không xem được dữ liệu. Muốn cho một chat riêng cụ thể dùng ngay không cần liên kết, thêm mã chat đó vào `ZALO_CHAT_ID`.
+
+### Thêm nhóm Zalo thứ 2 trở đi
+- Thêm bot vào nhóm, @ bot và nhắn `mã nhóm` để bot trả về mã của nhóm đó.
+- Muốn nhóm chỉ để hỏi đáp (không nhận tin nhắc tự động): thêm mã vào biến `ZALO_CHAT_HOI` (nhiều nhóm cách nhau dấu phẩy). Muốn nhóm vừa hỏi đáp vừa nhận nhắc lịch: thêm vào `ZALO_CHAT_ID`. Rồi Redeploy.
+- Người đã nhắn "tôi là …" ở nhóm 1 không cần liên kết lại (liên kết gắn với tài khoản Zalo, không gắn với nhóm). Mọi thành viên trong nhóm được thêm đều hỏi được dữ liệu gia phả, nên chỉ thêm nhóm bạn tin tưởng.
