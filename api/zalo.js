@@ -185,11 +185,13 @@ module.exports=async(req,res)=>{
   if(msg.message_id){if(seen.has(key))return res.json({ok:true});seen.set(key,1);if(seen.size>200)seen.delete(seen.keys().next().value)}
   // Nhóm/cuộc trò chuyện nằm trong ZALO_CHAT_ID: luôn trả lời. Nhóm khác: bỏ qua.
   // Chat riêng với bot: chỉ trả lời người ĐÃ liên kết (việc liên kết làm trong nhóm gia đình, nên người lạ không tự nhận là ai được)
-  const inList=String(E.ZALO_CHAT_ID||'').split(',').map(s=>s.trim()).filter(Boolean).includes(String(chat.id));
+  const inList=[E.ZALO_CHAT_ID,E.ZALO_CHAT_HOI].join(',').split(',').map(s=>s.trim()).filter(Boolean).includes(String(chat.id));
   const isGroup=/GROUP/.test(String(chat.chat_type||chat.type||'').toUpperCase())||/^zgr/i.test(String(chat.id));
   let linked=null;
   if(!inList){
-   if(isGroup)return res.json({ok:true});
+   if(isGroup){   // nhóm chưa được phép: im lặng, trừ khi có người hỏi mã nhóm (để quản trị viên lấy mã cấu hình)
+    if(/(ma nhom|chat id|id nhom)/.test(norm(text)))await gui(E,chat.id,`Mã của nhóm này: ${chat.id}\nQuản trị viên thêm mã này vào biến ZALO_CHAT_HOI (bot chỉ trả lời khi được hỏi) hoặc ZALO_CHAT_ID (trả lời và nhận cả tin nhắc lịch tự động) trên Vercel, rồi Redeploy.`);
+    return res.json({ok:true})}
    linked=await getLink(E,zid);
    if(!linked){if(E.SUPABASE_SERVICE_KEY)await gui(E,chat.id,'Mình chỉ trả lời các thành viên đã liên kết. Bạn vào nhóm gia đình và nhắn: "tôi là <họ tên đầy đủ>" trước, sau đó có thể nhắn riêng cho mình nhé.');return res.json({ok:true})}
   }
