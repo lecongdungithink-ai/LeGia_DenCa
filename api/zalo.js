@@ -196,6 +196,7 @@ module.exports=async(req,res)=>{
    if(!linked){if(E.SUPABASE_SERVICE_KEY)await gui(E,chat.id,'Mình chỉ trả lời các thành viên đã liên kết. Bạn vào nhóm gia đình và nhắn: "tôi là <họ tên đầy đủ>" trước, sau đó có thể nhắn riêng cho mình nhé.');return res.json({ok:true})}
   }
   const people=await getPeople(E),t=norm(text).replace(/@\S+/g,' '),cmd=lenh(t);let out;
+  if(/(ma nhom|chat id|id nhom)/.test(t)){await gui(E,chat.id,`Mã của chat này: ${chat.id}`);return res.json({ok:true})}   // hỏi mã chat: nhóm đã được phép cũng trả lời
   if(cmd){
    if(!E.SUPABASE_SERVICE_KEY||!zid)out='Chưa bật tính năng ghi nhớ người hỏi (thiếu biến SUPABASE_SERVICE_KEY trên máy chủ).';
    else if(cmd.huy)out=(await delLink(E,zid))?'Đã hủy liên kết. Bot sẽ gọi tên các thành viên không kèm danh xưng.':'Chưa hủy được liên kết, bạn thử lại sau.';
