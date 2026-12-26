@@ -4,6 +4,8 @@
 const gp=require('../lib/gp.js');
 const seen=new Map();   // chống xử lý trùng khi Zalo gửi lại cùng một tin
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+// Danh sách mã chat: cách nhau bằng dấu phẩy, chấm phẩy, khoảng trắng hoặc xuống dòng; bỏ dấu nháy thừa
+const ids=s=>String(s||'').split(/[\s,;|]+/).map(x=>x.replace(/^["'“”‘’]+|["'“”‘’]+$/g,'')).filter(Boolean);
 const gui=(E,chat,text)=>fetch(`https://bot-api.zaloplatforms.com/bot${E.ZALO_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text})});
 const HELP=E=>'Bạn có thể hỏi:\n• "tháng này có sự kiện gì", "tháng sau", "tháng 5"\n• "Nguyễn Văn Hùng là ai", "sinh nhật mẹ"'+(E.GEMINI_API_KEY?'\n• "hôm nay có gì", "tuần này", "cuối tuần này", "7 ngày tới"\n• "giỗ ông nội bao giờ", "chú Dũng bao nhiêu tuổi", "bố của Hạnh là ai", "tôi gọi Hạnh là gì"':'')+'\nĐể bot xưng hô đúng vai vế, nhắn: "tôi là <họ tên đầy đủ>" (trùng tên thì thêm "sinh <năm>").';
 const hd=E=>{const k=E.SUPABASE_SERVICE_KEY||'',h={apikey:k,'Content-Type':'application/json'};if(!k.startsWith('sb_'))h.Authorization='Bearer '+k;return h};
@@ -155,10 +157,10 @@ async function traLoiChung(E,people,text,asker){
  if(ai&&ai.out)return{...ai,dung_ai:true};
  const r=await traLoi(E,people,text,asker);return{...r,dung_ai:false,loi_ai:ai?ai.loi:'(chưa đặt GEMINI_API_KEY)'}}
 // Chẩn đoán kết nối (không lộ giá trị khóa)
-async function diag(E){const k=E.SUPABASE_SERVICE_KEY||'';let kieu='(chưa đặt biến SUPABASE_SERVICE_KEY)';
+async function diag(E,q){const k=E.SUPABASE_SERVICE_KEY||'';let kieu='(chưa đặt biến SUPABASE_SERVICE_KEY)';
  if(k){if(k.startsWith('sb_secret_'))kieu='sb_secret (đúng loại)';else if(k.startsWith('sb_publishable_'))kieu='sb_publishable (SAI: đây là khóa công khai, cần khóa secret)';
   else if(k.startsWith('eyJ')){let role='?';try{role=JSON.parse(Buffer.from(k.split('.')[1],'base64').toString()).role}catch(e){}kieu='JWT, role='+role+(role==='service_role'?' (đúng loại)':' (SAI: cần service_role)')}else kieu='không nhận ra định dạng'}
- const o={khoa_service:kieu,bat_dau_bang:k.slice(0,4),do_dai:k.length,co_khoang_trang_thua:k!==k.trim(),SUPABASE_URL:E.SUPABASE_URL||null};
+ const dsc=ids([E.ZALO_CHAT_ID,E.ZALO_CHAT_HOI].filter(Boolean).join(',')),o={chat_cho_phep:dsc,...(q&&q.chat!==undefined?{chat_nay_duoc_phep:dsc.includes(String(q.chat).trim())}:{}),khoa_service:kieu,bat_dau_bang:k.slice(0,4),do_dai:k.length,co_khoang_trang_thua:k!==k.trim(),SUPABASE_URL:E.SUPABASE_URL||null};
  if(E.GEMINI_API_KEY){const g=await goiGemini(E,'tháng này có sự kiện gì');o.gemini={mo_hinh:E.GEMINI_MODEL||'gemini-2.5-flash',...(g.ok?{ok:true,y_dinh:g.y}:g)}}else o.gemini='(chưa đặt GEMINI_API_KEY)';
  if(!k)return o;
  const w=await setLink(E,'__chuan_doan__','x');o.ghi_thu=w.ok?'OK':w;
@@ -167,7 +169,7 @@ module.exports=async(req,res)=>{
  const E=process.env;
  if(req.method!=='POST'&&req.query&&req.query.diag!==undefined){
   if(!E.CRON_SECRET||req.query.s!==E.CRON_SECRET)return res.status(401).json({loi:'Sai khóa s.'});
-  return res.json(await diag(E));
+  return res.json(await diag(E,req.query));
  }
  if(req.method!=='POST'){
   if(req.query&&req.query.q!==undefined){   // chế độ thử: chỉ trả về câu trả lời, KHÔNG gửi tin vào Zalo
@@ -182,10 +184,11 @@ module.exports=async(req,res)=>{
   const body=req.body||{},ev=body.result||body,msg=ev.message||{},chat=msg.chat||{},text=msg.text||'',zid=msg.from&&msg.from.id;
   if((ev.event_name&&ev.event_name!=='message.text.received')||!chat.id||!text)return res.json({ok:true});
   const key=(ev.event_name||'')+'|'+msg.message_id;
+  console.log('zalo-webhook',JSON.stringify({su_kien:ev.event_name,chat:chat.id,loai:chat.chat_type,nguoi_gui:zid,co_chu:!!text}));
   if(msg.message_id){if(seen.has(key))return res.json({ok:true});seen.set(key,1);if(seen.size>200)seen.delete(seen.keys().next().value)}
   // Nhóm/cuộc trò chuyện nằm trong ZALO_CHAT_ID: luôn trả lời. Nhóm khác: bỏ qua.
   // Chat riêng với bot: chỉ trả lời người ĐÃ liên kết (việc liên kết làm trong nhóm gia đình, nên người lạ không tự nhận là ai được)
-  const inList=[E.ZALO_CHAT_ID,E.ZALO_CHAT_HOI].join(',').split(',').map(s=>s.trim()).filter(Boolean).includes(String(chat.id));
+  const inList=ids([E.ZALO_CHAT_ID,E.ZALO_CHAT_HOI].filter(Boolean).join(',')).includes(String(chat.id).trim());
   const isGroup=/GROUP/.test(String(chat.chat_type||chat.type||'').toUpperCase())||/^zgr/i.test(String(chat.id));
   let linked=null;
   if(!inList){
@@ -209,6 +212,6 @@ module.exports=async(req,res)=>{
    if(!asker&&!r.help&&E.SUPABASE_SERVICE_KEY&&!/^Bạn nhắn/.test(out))out+='\n💡 Nhắn "tôi là <họ tên>" để bot xưng hô đúng vai vế với bạn.';
   }
   await gui(E,chat.id,out);
- }catch(e){}
+ }catch(e){console.error('zalo-loi',e&&e.message)}
  res.json({ok:true});   // luôn trả 200 để Zalo không gửi lại liên tục
 };
