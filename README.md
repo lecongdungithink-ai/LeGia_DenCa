@@ -65,3 +65,6 @@ Bot chỉ trả lời chat riêng của người **đã liên kết** (nhắn "t
 
 ### Tin nhắc thứ 2 hằng tuần
 Gồm: LỊCH GIỖ tuần này, LỊCH GIỖ tuần sau, rồi `___`, rồi SINH NHẬT tuần này. Muốn bỏ phần "giỗ tuần này" (chỉ nhắc giỗ của tuần sau) đặt biến `NHAC_GIO_TUAN_NAY` = `0`. Xem thử một thứ 2 bất kỳ không gửi tin: `/api/nhac?scope=week&dry=1&ngay=2027-01-04&s=<khóa>`.
+
+### Bot trả lời vui vẻ khi được tag
+Câu ngoài gia phả (chào hỏi, cảm ơn, đùa vui, kiến thức phổ thông…) được Gemini trả lời ngắn, thân mật, không bịa thông tin gia đình. Cần `GEMINI_API_KEY`. Tắt bằng biến `ZALO_BOT_VUI` = `0` (khi đó bot gợi ý các câu hỏi mẫu như trước). Gemini chỉ nhận nội dung câu hỏi, không nhận dữ liệu gia phả.
