@@ -13,13 +13,16 @@ module.exports=async(req,res)=>{
  if(req.query.test)return res.json({test:true,chat_id_dang_dung:String(req.query.to||E.ZALO_CHAT_ID||'')||null,co_token:!!E.ZALO_BOT_TOKEN,zalo:await send('✅ Bot Gia phả đã kết nối thành công. Từ nay bot sẽ nhắc giỗ và sinh nhật vào nhóm này.',req.query.to)});   // ?to=<mã> để thử một mã chat khác
  const r=await fetch(E.SUPABASE_URL+'/rest/v1/people?select=data',{headers:{apikey:E.SUPABASE_KEY,Authorization:'Bearer '+E.SUPABASE_KEY}});
  const rows=await r.json();if(!Array.isArray(rows))return res.status(500).json(rows);
- const people=rows.map(x=>x.data),vn=new Date(Date.now()+7*36e5),T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1,cur=y,DAY=gp.DAY,fmt=gp.fmt,bot=gp.botLabeler(people,E.ZALO_BOT_NGUOI),lab=bot?bot.lab:null;
+ const people=rows.map(x=>x.data),vn=(ng=>ng&&req.query.dry?new Date(Date.UTC(+ng[1],+ng[2]-1,+ng[3],5)):new Date(Date.now()+7*36e5))(/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(req.query.ngay||''))),   // ?ngay=2027-01-04&dry=1: xem thử một ngày bất kỳ
+  T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1,cur=y,DAY=gp.DAY,fmt=gp.fmt,bot=gp.botLabeler(people,E.ZALO_BOT_NGUOI),lab=bot?bot.lab:null;
  let text='';
  if(req.query.scope==='month'){text=gp.monthText(people,y,m,cur,lab)}
  else{
   if(T.getUTCDay()!==1&&!req.query.force)return res.json({sent:0,note:'Chỉ gửi vào thứ 2 (thêm ?force=1 để thử)'});
   const nx=new Date(T.getTime()+7*DAY),a=gp.scan(people,nx,7,cur,lab),b=gp.scan(people,T,7,cur,lab);   // giỗ: tuần sau · sinh nhật: tuần này
-  const body=gp.join(a.G.length?`🕯️ LỊCH GIỖ tuần sau (${fmt(nx)}–${fmt(new Date(nx.getTime()+6*DAY))})\n`+a.G.join('\n'):'',
+  // Giỗ: tuần này (nếu chưa tắt bằng NHAC_GIO_TUAN_NAY=0) và tuần sau; sinh nhật: tuần này
+  const gNay=E.NHAC_GIO_TUAN_NAY!=='0'&&b.G.length?`🕯️ LỊCH GIỖ tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.G.join('\n'):'',gSau=a.G.length?`🕯️ LỊCH GIỖ tuần sau (${fmt(nx)}–${fmt(new Date(nx.getTime()+6*DAY))})\n`+a.G.join('\n'):'';
+  const body=gp.join([gNay,gSau].filter(Boolean).join('\n\n'),
                      b.S.length?`🎂 SINH NHẬT tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.S.join('\n'):'');
   if(body)text='📅 Nhắc lịch gia phả\n'+body}
  if(req.query.dry)return res.json({text});
