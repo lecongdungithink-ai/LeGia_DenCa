@@ -62,3 +62,6 @@ Bot chỉ trả lời chat riêng của người **đã liên kết** (nhắn "t
 1. Nhắn `mã nhóm` trong nhóm đó. Bot trả "Mã của chat này: …" nghĩa là nhóm đã được phép; trả "Mã của nhóm này: … Quản trị viên thêm mã này…" nghĩa là mã chưa có (hoặc sai) trong `ZALO_CHAT_ID`/`ZALO_CHAT_HOI`, hoặc chưa Redeploy; không trả lời gì thì bot không nhận được tin của nhóm.
 2. `/api/zalo?s=<khóa>&diag=1&chat=<mã nhóm>`: xem danh sách mã bot đang hiểu (`chat_cho_phep`) và nhóm đó có được phép không (`chat_nay_duoc_phep`).
 3. Vercel → Logs: mỗi tin Zalo gửi tới đều ghi một dòng `zalo-webhook` (mã nhóm, loại chat); lỗi ghi `zalo-loi`.
+
+### Tin nhắc thứ 2 hằng tuần
+Gồm: LỊCH GIỖ tuần này, LỊCH GIỖ tuần sau, rồi `___`, rồi SINH NHẬT tuần này. Muốn bỏ phần "giỗ tuần này" (chỉ nhắc giỗ của tuần sau) đặt biến `NHAC_GIO_TUAN_NAY` = `0`. Xem thử một thứ 2 bất kỳ không gửi tin: `/api/nhac?scope=week&dry=1&ngay=2027-01-04&s=<khóa>`.
