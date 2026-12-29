@@ -68,3 +68,10 @@ Gồm: LỊCH GIỖ tuần này, LỊCH GIỖ tuần sau, rồi `___`, rồi SIN
 
 ### Bot trả lời vui vẻ khi được tag
 Câu ngoài gia phả (chào hỏi, cảm ơn, đùa vui, kiến thức phổ thông…) được Gemini trả lời ngắn, thân mật, không bịa thông tin gia đình. Cần `GEMINI_API_KEY`. Tắt bằng biến `ZALO_BOT_VUI` = `0` (khi đó bot gợi ý các câu hỏi mẫu như trước). Gemini chỉ nhận nội dung câu hỏi, không nhận dữ liệu gia phả.
+
+### Chúc mừng sinh nhật đúng ngày lúc 15h
+- `/api/nhac?scope=chuc` gửi lời chúc vào các nhóm trong `ZALO_CHAT_ID` cho những người có sinh nhật hôm nay (người còn sống, 29/02 thì chúc ngày 28/02 ở năm không nhuận). Ngày không ai sinh nhật thì không gửi gì.
+- Bot xưng hô như **người thấp nhất (út) theo vai vế trong đời n-1** (n = số đời hiện có): với "Bác" thì xưng "Cháu kính chúc", với "Anh/Chị" thì "Em chúc", với "Bố/Mẹ" thì "Con xin chúc"… Muốn chọn người khác làm người nói, đặt `ZALO_BOT_NGUOI` = họ tên đầy đủ; đặt `off` thì chúc không có danh xưng.
+- `vercel.json` có đúng 2 cron (gói Hobby chỉ cho 2): `scope=auto` lúc 8h (mùng 1 gửi tin tháng, thứ 2 gửi tin tuần) và `scope=chuc` lúc 15h (08:00 UTC). Gói Hobby chạy cron trong vòng 1 giờ quanh giờ đặt, nên lời chúc có thể đến từ 15:00 đến 15:59.
+- Muốn đúng 15:00: bỏ dòng cron `scope=chuc` khỏi `vercel.json`, rồi dùng dịch vụ hẹn giờ ngoài (ví dụ cron-job.org, miễn phí) gọi `https://<domain>/api/nhac?scope=chuc&s=<CRON_SECRET>` mỗi ngày 15:00, múi giờ Asia/Ho_Chi_Minh. Đừng dùng cả hai cách cùng lúc, vì sẽ chúc hai lần.
+- Xem thử không gửi: `/api/nhac?scope=chuc&dry=1&ngay=2027-03-05&s=<khóa>`. Gửi thử vào một nhóm: bỏ `dry=1`, thêm `&to=<mã nhóm>`.
