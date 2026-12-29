@@ -15,16 +15,21 @@ module.exports=async(req,res)=>{
  const rows=await r.json();if(!Array.isArray(rows))return res.status(500).json(rows);
  const people=rows.map(x=>x.data),vn=(ng=>ng&&req.query.dry?new Date(Date.UTC(+ng[1],+ng[2]-1,+ng[3],5)):new Date(Date.now()+7*36e5))(/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(req.query.ngay||''))),   // ?ngay=2027-01-04&dry=1: xem thử một ngày bất kỳ
   T=new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())),y=T.getUTCFullYear(),m=T.getUTCMonth()+1,cur=y,DAY=gp.DAY,fmt=gp.fmt,bot=gp.botLabeler(people,E.ZALO_BOT_NGUOI),lab=bot?bot.lab:null;
- let text='';
- if(req.query.scope==='month'){text=gp.monthText(people,y,m,cur,lab)}
- else{
-  if(T.getUTCDay()!==1&&!req.query.force)return res.json({sent:0,note:'Chỉ gửi vào thứ 2 (thêm ?force=1 để thử)'});
+ const dom=T.getUTCDate(),isMon=T.getUTCDay()===1,sc=req.query.scope;
+ const thang=()=>gp.monthText(people,y,m,cur,lab);
+ const chuc=()=>gp.loiChuc(people,T,E.ZALO_BOT_NGUOI);   // lời chúc sinh nhật đúng ngày
+ const tuan=()=>{
   const nx=new Date(T.getTime()+7*DAY),a=gp.scan(people,nx,7,cur,lab),b=gp.scan(people,T,7,cur,lab);   // giỗ: tuần sau · sinh nhật: tuần này
   // Giỗ: tuần này (nếu chưa tắt bằng NHAC_GIO_TUAN_NAY=0) và tuần sau; sinh nhật: tuần này
   const gNay=E.NHAC_GIO_TUAN_NAY!=='0'&&b.G.length?`🕯️ LỊCH GIỖ tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.G.join('\n'):'',gSau=a.G.length?`🕯️ LỊCH GIỖ tuần sau (${fmt(nx)}–${fmt(new Date(nx.getTime()+6*DAY))})\n`+a.G.join('\n'):'';
-  const body=gp.join([gNay,gSau].filter(Boolean).join('\n\n'),
-                     b.S.length?`🎂 SINH NHẬT tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.S.join('\n'):'');
-  if(body)text='📅 Nhắc lịch gia phả\n'+body}
- if(req.query.dry)return res.json({text});
- const zalo=text?await send(text):null;
- res.json({sent:text?1:0,zalo})};
+  const body=gp.join([gNay,gSau].filter(Boolean).join('\n\n'),b.S.length?`🎂 SINH NHẬT tuần này (${fmt(T)}–${fmt(new Date(T.getTime()+6*DAY))})\n`+b.S.join('\n'):'');
+  return body?'📅 Nhắc lịch gia phả\n'+body:''};
+ let texts;
+ if(sc==='month')texts=[thang()];
+ else if(sc==='chuc')texts=[chuc()];
+ else if(sc==='auto'){texts=[];if(dom===1)texts.push(thang());if(isMon)texts.push(tuan())}   // cron hằng ngày 8h: tự chọn tin của ngày (mùng 1 → tháng, thứ 2 → tuần)
+ else{if(!isMon&&!req.query.force)return res.json({sent:0,note:'Chỉ gửi vào thứ 2 (thêm ?force=1 để thử)'});texts=[tuan()]}
+ texts=texts.filter(Boolean);
+ if(req.query.dry)return res.json({text:texts.join('\n=====\n')});
+ const zalo=[];for(const t of texts)zalo.push(await send(t,req.query.to));   // ?to=<mã nhóm>: chỉ gửi vào nhóm đó (để thử)
+ res.json({sent:texts.length,zalo:zalo.length?(zalo.length===1?zalo[0]:zalo):null})};
